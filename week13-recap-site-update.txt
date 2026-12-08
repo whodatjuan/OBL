@@ -1,0 +1,69 @@
+WEEK 13 RECAP - SITE UPDATE (Dec 8, 2026)
+
+UPLOAD to github.com/whodatjuan/OBL (Add file > Upload files):
+  1. index.html  (full replacement)
+  2. one-bite-report-week13-recap.pdf
+  3. one-bite-league-week13-final-recap.pdf
+
+OR paste these blocks into index.html yourself:
+  - ARCHIVE: add the two lines directly under "const ARCHIVE = [".
+  - ARTICLE: replace the whole "const ARTICLE = {...};" block.
+  - TRIVIA: replace the whole "const TRIVIA = [...];" block.
+
+==================================================
+  { title: "The One Bite Report: Week 13 Recap", date: "Dec 8, 2026", file: "one-bite-report-week13-recap.pdf" },
+  { title: "Week 13: Final Recap", date: "Dec 8, 2026", file: "one-bite-league-week13-final-recap.pdf" },
+
+const ARTICLE = {
+  headline: "Zaniac18 Drops 182.90; Whodatjuan Reaches 11-2 Despite Leaving 51 Points on the Bench",
+  byline: "The One Bite Report \u00b7 Week 13 Recap",
+  paragraphs: [
+    "Zaniac18 had the highest score of Week 13, 182.90, and beat Karrrobi by 83.40 points. J. Jefferson scored 40.90 on 13 catches " +
+    "and 219 yards, and Zaniac18 beat its 127.61 projection by 43%. Whodatjuan won 116.48 to 103.72 over Jer13 to improve to 11-2, " +
+    "even though Sleeper named it the worst manager: 70% of a 167.50 perfect lineup, with C. Ward's 26.10 at QB on the bench.",
+
+    "Caullyn set the perfect possible lineup, 102.16, and still lost to JLozoya's 155.36. hogsett7 edged Raymond49 118.80 to 109.72, " +
+    "the closest game of the week, and NathanR918 beat mattware1199 119.14 to 96.42. 00sef beat satiro 103.28 to 86.62, the lowest " +
+    "score of the week.",
+
+    "Whodatjuan leads at 11-2, with 00sef and Raymond49 at 8-5 and NathanR918 at 7-6. Five teams are 6-7, satiro and Zaniac18 are 5-8 " +
+    "and Karrrobi is 4-9. Check the Matchups tab for the current lines.",
+  ],
+};
+const TRIVIA = [
+  {
+    q: "Who had the highest score of Week 13 (182.90)?",
+    options: ["Whodatjuan", "JLozoya", "Zaniac18", "00sef"],
+    correct: 2,
+  },
+  {
+    q: "Which WR scored 40.90 for Zaniac18 on 13 catches and 219 yards?",
+    options: ["J. Jefferson", "P. Nacua", "C. Lamb", "J. Chase"],
+    correct: 0,
+  },
+  {
+    q: "Who set the perfect possible lineup (102.16) and still lost?",
+    options: ["Raymond49", "Caullyn", "satiro", "Karrrobi"],
+    correct: 1,
+  },
+  {
+    q: "Sleeper's worst manager of Week 13 still won. Who was it?",
+    options: ["Jer13", "Whodatjuan", "NathanR918", "hogsett7"],
+    correct: 1,
+  },
+  {
+    q: "Which game was the closest of the week (9.08 points)?",
+    options: ["hogsett7 vs. Raymond49", "00sef vs. satiro", "Whodatjuan vs. Jer13", "NathanR918 vs. mattware1199"],
+    correct: 0,
+  },
+  {
+    q: "Which team had the lowest score of Week 13 (86.62)?",
+    options: ["Karrrobi", "satiro", "mattware1199", "Caullyn"],
+    correct: 1,
+  },
+  {
+    q: "How many teams are 6-7 after Week 13?",
+    options: ["Three", "Four", "Five", "Six"],
+    correct: 2,
+  },
+];
