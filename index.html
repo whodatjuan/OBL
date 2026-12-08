@@ -300,6 +300,16 @@
   .po-need li { margin: 3px 0; font-size: 14px; }
   .po-need .lbl { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--mustard); margin-top: 8px; }
   @media (max-width: 640px) { .po-hide-sm { display: none; } .po-table th, .po-table td { padding: 8px 5px; } .po-table .num { font-size: 16px; } .po-chip { font-size: 10px; padding: 3px 5px; } }
+
+  .po-side { display: grid; grid-template-columns: 1fr 84px; gap: 4px; }
+  .po-score {
+    background: var(--navy); color: var(--chalk); border: 1px solid var(--rule); border-radius: 3px;
+    padding: 6px 8px; font-family: 'Teko', sans-serif; font-size: 18px; width: 100%; text-align: right;
+  }
+  .po-score:focus { outline: none; border-color: var(--mustard); }
+  .po-margin { font-size: 12px; color: var(--mustard); text-align: center; min-height: 0; }
+  .po-margin:empty { display: none; }
+  .po-add { font-size: 11px; color: var(--mustard); }
 </style>
 </head>
 <body>
@@ -375,7 +385,7 @@
   <section class="panel" id="panel-playoffs">
     <div class="panel-head">
       <h2>Playoff Scenarios</h2>
-      <div class="panel-sub">Pick the remaining results and see who clinches, who is out, and what everyone needs</div>
+      <div class="panel-sub">Enter or pick the remaining results and see who clinches, who is out, and what everyone needs</div>
     </div>
     <div id="playoffRoot"><div class="panel-sub">Loading standings and schedule from Sleeper…</div></div>
   </section>
@@ -492,9 +502,10 @@
   function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
 
   /* ---------- engine ---------- */
-  // teams: [{id, pts (wins + 0.5*ties), pf}], games: [{id, a, b}], picks: {gameId: rosterId}, N: playoff spots
-  function compute(teams, games, picks, N, swing) {
-    if (swing == null) swing = Infinity;
+  // teams: [{id, pts (wins + 0.5*ties), pf (points for incl. any entered scores), unk (remaining games with no score entered)}]
+  // games: [{id, a, b}], picks: {gameId: winning rosterId}, N: playoff spots, rng: {lo, hi} possible weekly score range (or null)
+  function gain(unk, x) { return unk ? unk * x : 0; }
+  function compute(teams, games, picks, N, rng) {
     const T = teams.length, idx = {};
     teams.forEach((t, i) => { idx[t.id] = i; });
     const base = teams.map(t => t.pts);
@@ -510,7 +521,16 @@
     const total = 1 << n;
     const best = new Uint8Array(total * T), worst = new Uint8Array(total * T), est = new Uint8Array(total * T);
     const fa = free.map(g => idx[g.a]), fb = free.map(g => idx[g.b]);
-    const pf = teams.map(t => t.pf);
+    const pf = teams.map(t => t.pf), unk = teams.map(t => t.unk || 0);
+    const lo = rng ? rng.lo : -Infinity, hi = rng ? rng.hi : Infinity;
+    // lockA[k*T+i]: team k is ahead of team i on points for no matter what the unscored games bring
+    const lockA = new Uint8Array(T * T);
+    for (let k = 0; k < T; k++) for (let i = 0; i < T; i++) {
+      if (k === i) continue;
+      const d = pf[k] - pf[i];
+      const bound = gain(unk[i], hi) - gain(unk[k], lo);
+      if (d > 0 && d > bound) lockA[k * T + i] = 1;
+    }
     const pts = new Float64Array(T);
     for (let m = 0; m < total; m++) {
       for (let i = 0; i < T; i++) pts[i] = base[i];
@@ -521,11 +541,10 @@
           if (k === i) continue;
           if (pts[k] > pts[i]) better++;
           else if (pts[k] === pts[i]) {
-            const d = pf[k] - pf[i];
-            if (d > 0) tiedAhead++;
-            if (d > 0 && d >= swing) ahead++;          // points-for lead is locked
-            else if (d < 0 && -d >= swing) { /* locked behind us */ }
-            else unres++;                              // a big enough week could flip it
+            if (pf[k] > pf[i]) tiedAhead++;
+            if (lockA[k * T + i]) ahead++;
+            else if (lockA[i * T + k]) { /* i is locked ahead of k */ }
+            else unres++;
           }
         }
         best[m * T + i] = better + ahead + 1;
@@ -546,7 +565,7 @@
       return { id: t.id, locked, tb, tbWin, out, minBest, maxWorst, total,
         clinched: locked === total, eliminated: out === total, topSeed: maxWorst === 1 };
     });
-    return { n, total, T, N, free, per, best, worst, est, teams, idx };
+    return { n, total, T, N, free, per, best, worst, est, teams, idx, lockA };
   }
 
   // Games whose result is the same in every outcome of a set. pred(m) -> bool selects the set.
@@ -570,9 +589,13 @@
   window.__PO = { compute, constants };
 
   /* ---------- UI ---------- */
-  const S = { swing: Infinity, perWeek: 0, weeksLeft: 0, spreadSrc: '', teams: [], games: [], weeks: [], picks: {}, N: 6, regEnd: 14, sel: null, nameOf: null, res: null, root: null };
+  const S = { rng: null, perWeek: 0, weeksLeft: 0, spreadSrc: '', teams: [], games: [], weeks: [], picks: {}, scores: {}, eff: {}, N: 6, regEnd: 14, sel: null, nameOf: null, res: null, root: null };
 
   function pctOf(a, b) { return b ? Math.round(a / b * 100) : 0; }
+  function num(v) { const x = parseFloat(v); return isFinite(x) ? x : NaN; }
+  function team(id) { return S.teams.find(t => t.id === id); }
+  function rec(t) { return t.w + "-" + t.l + (t.t ? "-" + t.t : ""); }
+  function scoreOf(g, side) { const s = S.scores[g.id]; return s ? num(s[side]) : NaN; }
 
   async function initPlayoffs(league, rosters, nameOf, opts) {
     opts = opts || {};
@@ -590,16 +613,15 @@
         gp: (s.wins || 0) + (s.losses || 0) + (s.ties || 0) };
     });
     const played = Math.max.apply(null, S.teams.map(t => t.gp));
-    S.weeks = []; S.games = []; S.picks = {};
-    // biggest high-low gap between two team scores this season, used to judge if a points-for lead is safe
+    S.weeks = []; S.games = []; S.picks = {}; S.scores = {};
+    // season high and low team scores: sets how far a points-for lead can move in one week
     let lo = Infinity, hi = 0;
     const done = [];
     for (let w = 1; w <= played; w++) done.push(fetch(base + "/matchups/" + w).then(r => r.ok ? r.json() : []).catch(() => []));
     (await Promise.all(done)).forEach(wk => (wk || []).forEach(x => { const p = x.points || 0; if (p > 0) { if (p < lo) lo = p; if (p > hi) hi = p; } }));
     if (!(hi > lo)) { lo = 60; hi = 225; S.spreadSrc = 'default'; } else S.spreadSrc = 'season';
-    S.perWeek = hi - lo; S.lo = lo; S.hi = hi;
+    S.rng = { lo: lo, hi: hi }; S.perWeek = hi - lo;
     S.weeksLeft = Math.max(0, S.regEnd - played);
-    S.swing = S.perWeek * S.weeksLeft;
     for (let w = played + 1; w <= S.regEnd; w++) {
       let m = [];
       try { const r = await fetch(base + "/matchups/" + w); if (r.ok) m = await r.json(); } catch (e) { m = []; }
@@ -615,57 +637,170 @@
       S.weeks.push({ week: w, games: wg });
     }
     S.sel = null;
-    recompute();
-    render();
+    buildGames();
+    update();
   }
 
-  function recompute() {
-    S.res = compute(S.teams, S.games, S.picks, S.N, S.swing);
+  // winner of each game: higher entered score if both are in, otherwise the tapped pick
+  function effectivePicks() {
+    const eff = {};
+    S.games.forEach(g => {
+      const a = scoreOf(g, 'a'), b = scoreOf(g, 'b');
+      if (!isNaN(a) && !isNaN(b) && a !== b) eff[g.id] = a > b ? g.a : g.b;
+      else if (S.picks[g.id] != null) eff[g.id] = S.picks[g.id];
+    });
+    return eff;
   }
 
-  function team(id) { return S.teams.find(t => t.id === id); }
-  function rec(t) { return t.w + "-" + t.l + (t.t ? "-" + t.t : ""); }
+  // standings with any entered scores added to points for
+  function engineTeams() {
+    return S.teams.map(t => {
+      let pf = t.pf, unk = 0;
+      S.games.forEach(g => {
+        if (g.a !== t.id && g.b !== t.id) return;
+        const s = scoreOf(g, g.a === t.id ? 'a' : 'b');
+        if (isNaN(s)) unk++; else pf += s;
+      });
+      return { id: t.id, pts: t.pts, pf: pf, unk: unk };
+    });
+  }
 
-  function render() {
-    const root = S.root, res = S.res;
-    const remaining = S.games.length;
-    let h = "";
-    h += '<div class="po-info"><strong>Top ' + S.N + '</strong> of ' + S.teams.length + ' teams make the playoffs. Regular season ends after <strong>Week ' + S.regEnd + '</strong>. ';
-    h += 'Ties in the standings are broken by <strong>points for</strong>. ';
-    if (!remaining) h += 'The regular season is complete, so these are the final standings.';
-    else h += '<strong>' + remaining + '</strong> game' + (remaining === 1 ? '' : 's') + ' left. Tap a team to pick the winner; games you leave open are tested both ways.';
-    h += '<br>A points-for lead counts as <strong>locked</strong> only if it is bigger than the most one team could outscore another over the remaining ' + S.weeksLeft + ' week' + (S.weeksLeft === 1 ? '' : 's') + ' (' + S.perWeek.toFixed(1) + ' per week, the gap between this season\'s ' + (S.spreadSrc === 'season' ? 'best and worst' : 'typical best and worst') + ' team scores: ' + S.hi.toFixed(1) + ' and ' + S.lo.toFixed(1) + '), which is ' + S.swing.toFixed(1) + ' points. Smaller leads can still flip.';
-    h += '</div>';
+  function update() {
+    S.eff = effectivePicks();
+    S.et = engineTeams();
+    S.res = compute(S.et, S.games, S.eff, S.N, S.rng);
+    updateGameState();
+    renderResults();
+  }
 
-    if (remaining) {
-      h += '<div class="po-toolbar"><button class="week-btn" type="button" data-po="clear">Clear picks</button>';
-      h += '<button class="week-btn" type="button" data-po="fav">Pick the higher-scoring team in every open game</button>';
-      h += '<span class="panel-sub">' + Object.keys(S.picks).length + ' picked</span></div>';
+  function buildGames() {
+    const box = S.root;
+    let h = '<div id="poGamesBox">';
+    if (S.games.length) {
+      h += '<div class="po-toolbar"><button class="week-btn" type="button" data-po="clear">Clear picks and scores</button>';
+      h += '<button class="week-btn" type="button" data-po="avg">Fill scores with season averages</button>';
+      h += '<button class="week-btn" type="button" data-po="fav">Pick the higher-scoring team in every game</button></div>';
+      h += '<div class="panel-sub" style="margin-bottom:6px">Type a score for either team to count it toward points for. Enter both scores in a game and the higher score wins it; tapping a team instead picks the winner without scores. Leave a game empty to test it both ways.</div>';
       S.weeks.forEach(wk => {
         if (!wk.games.length) return;
         h += '<div class="po-week">Week ' + wk.week + '</div><div class="po-games">';
         wk.games.forEach(g => {
-          const p = S.picks[g.id];
-          const side = (id, pts) => {
+          const side = (id, sd) => {
             const t = team(id);
-            const cls = p === id ? " won" : (p != null ? " lost" : "");
-            return '<button type="button" class="po-pick' + cls + '" data-game="' + esc(g.id) + '" data-team="' + id + '"><span>' + esc(S.nameOf(id)) + '</span><span class="rec">' + rec(t) + '</span></button>';
+            return '<div class="po-side"><button type="button" class="po-pick" data-game="' + esc(g.id) + '" data-team="' + id + '"><span>' + esc(S.nameOf(id)) + '</span><span class="rec">' + rec(t) + '</span></button>' +
+              '<input class="po-score" type="number" step="0.01" inputmode="decimal" placeholder="score" data-game="' + esc(g.id) + '" data-side="' + sd + '" aria-label="Score for ' + esc(S.nameOf(id)) + '"></div>';
           };
-          h += '<div class="po-game">' + side(g.a) + side(g.b);
-          if (g.pa || g.pb) h += '<div class="po-live">Live score: ' + g.pa.toFixed(2) + ' - ' + g.pb.toFixed(2) + '</div>';
+          h += '<div class="po-game" data-g="' + esc(g.id) + '">' + side(g.a, 'a') + side(g.b, 'b') + '<div class="po-margin" data-m="' + esc(g.id) + '"></div>';
+          if (g.pa || g.pb) h += '<div class="po-live">Live score now: ' + g.pa.toFixed(2) + ' - ' + g.pb.toFixed(2) + '</div>';
           h += '</div>';
         });
         h += '</div>';
       });
     }
+    h += '</div><div id="poResults"></div>';
+    box.innerHTML = h;
+    bindGames();
+  }
+
+  function updateGameState() {
+    S.root.querySelectorAll('.po-game').forEach(el => {
+      const g = S.games.find(x => x.id === el.dataset.g);
+      const w = S.eff[g.id];
+      el.querySelectorAll('.po-pick').forEach(b => {
+        const tid = parseInt(b.dataset.team, 10);
+        b.classList.toggle('won', w === tid);
+        b.classList.toggle('lost', w != null && w !== tid);
+      });
+      const a = scoreOf(g, 'a'), b = scoreOf(g, 'b'), m = el.querySelector('.po-margin');
+      if (!isNaN(a) && !isNaN(b)) {
+        if (a === b) m.textContent = 'Equal scores: treated as open';
+        else m.textContent = S.nameOf(a > b ? g.a : g.b) + ' wins by ' + Math.abs(a - b).toFixed(2);
+      } else m.textContent = '';
+    });
+  }
+
+  function bindGames() {
+    const root = S.root;
+    root.querySelectorAll('.po-pick').forEach(b => b.addEventListener('click', () => {
+      const gid = b.dataset.game, tid = parseInt(b.dataset.team, 10);
+      const current = S.eff[gid];
+      // choosing a winner by tap replaces any scores typed for that game
+      delete S.scores[gid];
+      root.querySelectorAll('input.po-score[data-game="' + gid + '"]').forEach(i => { i.value = ''; });
+      if (current === tid) delete S.picks[gid]; else S.picks[gid] = tid;
+      update();
+    }));
+    root.querySelectorAll('input.po-score').forEach(i => i.addEventListener('change', () => {
+      const gid = i.dataset.game;
+      const s = S.scores[gid] || (S.scores[gid] = {});
+      s[i.dataset.side] = i.value;
+      // typed scores take over from a tapped pick for this game once both are in
+      const a = scoreOf({ id: gid }, 'a'), b = scoreOf({ id: gid }, 'b');
+      if (!isNaN(a) && !isNaN(b)) delete S.picks[gid];
+      update();
+    }));
+    root.querySelectorAll('[data-po]').forEach(b => b.addEventListener('click', () => {
+      const act = b.dataset.po;
+      if (act === 'clear') { S.picks = {}; S.scores = {}; }
+      else if (act === 'avg') {
+        S.picks = {}; S.scores = {};
+        S.games.forEach(g => {
+          const ta = team(g.a), tb = team(g.b);
+          const av = x => x.gp ? Math.round(x.pf / x.gp * 10) / 10 : 0;
+          S.scores[g.id] = { a: String(av(ta)), b: String(av(tb)) };
+        });
+      } else {
+        S.games.forEach(g => {
+          if (S.eff[g.id] != null) return;
+          const ta = team(g.a), tb = team(g.b);
+          const av = x => x.gp ? x.pf / x.gp : 0;
+          S.picks[g.id] = av(ta) >= av(tb) ? g.a : g.b;
+        });
+      }
+      buildGames();
+      Object.keys(S.scores).forEach(gid => {
+        ['a', 'b'].forEach(sd => { const el = S.root.querySelector('input.po-score[data-game="' + gid + '"][data-side="' + sd + '"]'); if (el && S.scores[gid][sd] != null) el.value = S.scores[gid][sd]; });
+      });
+      update();
+    }));
+  }
+
+  function lockedLead(a, b) { // is team a's points-for lead over team b locked? (indices into S.et)
+    const A = S.et[a], B = S.et[b];
+    const d = A.pf - B.pf;
+    const bound = gain(B.unk, S.rng.hi) - gain(A.unk, S.rng.lo);
+    return d > 0 && d > bound;
+  }
+
+  function renderResults() {
+    const box = document.getElementById('poResults'); if (!box) return;
+    const res = S.res;
+    const open = res.tooMany ? res.n : res.free.length;
+    let h = '';
+    h += '<div class="po-info"><strong>Top ' + S.N + '</strong> of ' + S.teams.length + ' teams make the playoffs. Regular season ends after <strong>Week ' + S.regEnd + '</strong>. ';
+    h += 'Ties in the standings are broken by <strong>points for</strong>. ';
+    if (!S.games.length) h += 'The regular season is complete, so these are the final standings.';
+    else h += '<strong>' + open + '</strong> of ' + S.games.length + ' game' + (S.games.length === 1 ? '' : 's') + ' still open.';
+    if (S.games.length) {
+      h += '<br>With no score typed in, a team could still add anywhere from ' + S.rng.lo.toFixed(1) + ' to ' + S.rng.hi.toFixed(1) + ' points per game (' + (S.spreadSrc === 'season' ? "this season's lowest and highest team scores" : 'typical lowest and highest team scores') + '), so a points-for lead is <strong>locked</strong> only if no remaining score could erase it. Scores you type in count as exact.';
+    }
+    h += '</div>';
 
     if (res.tooMany) {
-      h += '<div class="po-info" style="margin-top:16px"><strong>Too many open games to test every outcome (' + res.n + ').</strong> Pick winners in at least ' + (res.n - MAX_FREE) + ' more games and the table will fill in.</div>';
-      root.innerHTML = h; bind(); return;
+      h += '<div class="po-info"><strong>Too many open games to test every outcome (' + res.n + ').</strong> Pick winners or enter scores in at least ' + (res.n - MAX_FREE) + ' more games and the table will fill in.</div>';
+      box.innerHTML = h; return;
     }
 
-    // standings table, current order
-    const order = S.teams.map((t, i) => ({ t, p: res.per[i] })).sort((x, y) => (y.t.pts - x.t.pts) || (y.t.pf - x.t.pf));
+    // records include games you have decided by tapping a winner or entering both scores
+    const proj = {};
+    S.teams.forEach(t => { proj[t.id] = { w: t.w, l: t.l, t: t.t, pts: t.pts, d: 0 }; });
+    S.games.forEach(g => {
+      const w = S.eff[g.id]; if (w == null) return;
+      const l = w === g.a ? g.b : g.a;
+      proj[w].w++; proj[w].pts += 1; proj[w].d++; proj[l].l++; proj[l].d++;
+    });
+    const rows = S.teams.map((t, i) => ({ t, p: res.per[i], e: S.et[i], i, pr: proj[t.id] }));
+    const order = rows.slice().sort((x, y) => (y.pr.pts - x.pr.pts) || (y.e.pf - x.e.pf));
     h += '<h3 class="subhead">Playoff picture</h3>';
     h += '<div class="po-scroll"><table class="po-table"><thead><tr><th>#</th><th>Team</th><th>Rec</th><th>PF</th><th>Status</th><th class="po-hide-sm">Finish</th><th>Chance in</th></tr></thead><tbody>';
     order.forEach((o, rank) => {
@@ -677,19 +812,23 @@
       const fin = p.minBest === p.maxWorst ? ('#' + p.minBest) : ('#' + p.minBest + '-#' + p.maxWorst);
       const wi = pctOf(p.locked, p.total), wt = pctOf(p.tb, p.total), wo = Math.max(0, 100 - wi - wt);
       const cut = (rank + 1 === S.N) ? ' po-cut' : '';
-      h += '<tr class="clickable' + cut + (S.sel === t.id ? ' sel' : '') + '" data-sel="' + t.id + '"><td>' + (rank + 1) + '</td><td>' + esc(S.nameOf(t.id)) + '</td><td class="num">' + rec(t) + '</td><td class="num">' + t.pf.toFixed(1) + '</td><td>' + chip + '</td><td class="po-hide-sm">' + fin + '</td>';
-      h += '<td><div class="po-bar" title="' + wi + '% in outright, ' + wt + '% depends on tiebreak, ' + wo + '% out"><i class="b-in" style="width:' + wi + '%"></i><i class="b-tb" style="width:' + wt + '%"></i><i class="b-out" style="width:' + wo + '%"></i></div></td></tr>';
+      const added = o.e.pf - t.pf;
+      h += '<tr class="clickable' + cut + (S.sel === t.id ? ' sel' : '') + '" data-sel="' + t.id + '"><td>' + (rank + 1) + '</td><td>' + esc(S.nameOf(t.id)) + '</td><td class="num">' + rec(o.pr) + (o.pr.d ? '<span class="po-add">*</span>' : '') + '</td><td class="num">' + o.e.pf.toFixed(1) + (added ? ' <span class="po-add">+' + added.toFixed(1) + '</span>' : '') + '</td><td>' + chip + '</td><td class="po-hide-sm">' + fin + '</td>';
+      h += '<td><div class="po-bar" title="' + wi + '% in outright, ' + wt + '% depends on points-for tiebreak, ' + wo + '% out"><i class="b-in" style="width:' + wi + '%"></i><i class="b-tb" style="width:' + wt + '%"></i><i class="b-out" style="width:' + wo + '%"></i></div></td></tr>';
     });
     h += '</tbody></table></div>';
-    h += '<div class="po-legend"><span class="sw" style="background:var(--win)"></span>in outright<span class="sw" style="background:var(--mustard)"></span>in only if the points-for tiebreak goes your way<span class="sw" style="background:var(--loss)"></span>out. The dashed line is the playoff cutoff. Each bar counts every possible outcome of the open games equally (' + res.total + ' outcome' + (res.total === 1 ? '' : 's') + '), so it shows how many ways a team gets in, not how likely the games are.</div>';
+    h += '<div class="po-legend"><span class="sw" style="background:var(--win)"></span>in outright<span class="sw" style="background:var(--mustard)"></span>in only if the points-for tiebreak goes your way<span class="sw" style="background:var(--loss)"></span>out. The dashed line is the playoff cutoff. PF includes any scores you typed (shown as +), and a * after a record means it includes games you have decided. Each bar counts every possible outcome of the open games equally (' + res.total + ' outcome' + (res.total === 1 ? '' : 's') + '), so it shows how many ways a team gets in, not how likely the games are.</div>';
 
-    // team detail
     h += '<h3 class="subhead">What does a team need?</h3>';
     h += '<div class="po-toolbar"><select id="poTeamSel"><option value="">Choose a team…</option>';
     order.forEach(o => { h += '<option value="' + o.t.id + '"' + (S.sel === o.t.id ? ' selected' : '') + '>' + esc(S.nameOf(o.t.id)) + '</option>'; });
     h += '</select></div><div id="poNeed">' + needHtml() + '</div>';
-    root.innerHTML = h;
-    bind();
+    box.innerHTML = h;
+    box.querySelectorAll('[data-sel]').forEach(r => r.addEventListener('click', () => {
+      const id = parseInt(r.dataset.sel, 10); S.sel = (S.sel === id) ? null : id; renderResults();
+    }));
+    const sel = document.getElementById('poTeamSel');
+    if (sel) sel.addEventListener('change', () => { S.sel = sel.value ? parseInt(sel.value, 10) : null; renderResults(); });
   }
 
   function needHtml() {
@@ -705,18 +844,12 @@
       const lock = constants(res, m => res.worst[m * T + i] <= N);
       const live = constants(res, m => res.best[m * T + i] <= N);
       const dead = constants(res, m => res.best[m * T + i] > N);
-      if (lock.count) {
-        h += '<div class="lbl">To get in no matter how the points-for tiebreak goes</div>';
-        h += lock.req.length ? '<ul>' + lock.req.map(r => '<li>' + gname(r.game, r.winner) + '</li>').join('') + '</ul>' : '<div class="panel-sub">No single result is required; it takes the right combination.</div>';
-      } else h += '<div class="lbl">To get in no matter how the points-for tiebreak goes</div><div class="panel-sub">Not possible from here; even the best case can still come down to points for.</div>';
-      if (live.count && live.req.length) {
-        h += '<div class="lbl">Cannot make the playoffs unless</div><ul>' + live.req.map(r => '<li>' + gname(r.game, r.winner) + '</li>').join('') + '</ul>';
-      }
-      if (dead.count && dead.req.length) {
-        h += '<div class="lbl">Is out if</div><ul>' + dead.req.map(r => '<li>' + gname(r.game, r.winner) + '</li>').join('') + '</ul>';
-      }
-      // own game
-      const own = S.games.find(g => (g.a === S.sel || g.b === S.sel) && S.picks[g.id] == null);
+      h += '<div class="lbl">To get in no matter how the points-for tiebreak goes</div>';
+      if (lock.count) h += lock.req.length ? '<ul>' + lock.req.map(r => '<li>' + gname(r.game, r.winner) + '</li>').join('') + '</ul>' : '<div class="panel-sub">No single result is required; it takes the right combination.</div>';
+      else h += '<div class="panel-sub">Not possible from here; even the best case can still come down to points for.</div>';
+      if (live.count && live.req.length) h += '<div class="lbl">Cannot make the playoffs unless</div><ul>' + live.req.map(r => '<li>' + gname(r.game, r.winner) + '</li>').join('') + '</ul>';
+      if (dead.count && dead.req.length) h += '<div class="lbl">Is out if</div><ul>' + dead.req.map(r => '<li>' + gname(r.game, r.winner) + '</li>').join('') + '</ul>';
+      const own = res.free.find(g => g.a === S.sel || g.b === S.sel);
       if (own) {
         const j = res.free.indexOf(own), selIsA = own.a === S.sel;
         let winIn = 0, winTot = 0, loseIn = 0, loseTot = 0;
@@ -737,45 +870,19 @@
 
   // points-for race against teams this one could end up tied with
   function tiebreakHtml(i) {
-    const res = S.res, me = S.teams[i], left = S.weeksLeft;
-    const rivals = S.teams.filter(t => t.id !== me.id && Math.abs(t.pts - me.pts) <= left)
-      .sort((a, b) => b.pf - a.pf);
+    const me = S.et[i], left = S.weeksLeft;
+    const rivals = S.et.map((e, k) => k).filter(k => k !== i && Math.abs(S.teams[k].pts - S.teams[i].pts) <= left)
+      .sort((a, b) => S.et[b].pf - S.et[a].pf);
     if (!rivals.length) return '';
-    let h = '<div class="lbl">Points-for tiebreaker (' + esc(S.nameOf(me.id)) + ' has ' + me.pf.toFixed(2) + ')</div><ul>';
-    rivals.forEach(t => {
-      const d = me.pf - t.pf, ad = Math.abs(d);
-      const locked = ad >= S.swing && ad > 0;
+    let h = '<div class="lbl">Points-for tiebreaker (' + esc(S.nameOf(S.teams[i].id)) + ' has ' + me.pf.toFixed(2) + (me.pf !== S.teams[i].pf ? ', including scores typed in' : '') + ')</div><ul>';
+    rivals.forEach(k => {
+      const t = S.et[k], d = me.pf - t.pf, ad = Math.abs(d);
+      const locked = d > 0 ? lockedLead(i, k) : (d < 0 ? lockedLead(k, i) : false);
       const who = d > 0 ? 'ahead of' : (d < 0 ? 'behind' : 'tied with');
       h += '<li>' + who + ' ' + esc(S.nameOf(t.id)) + ' (' + t.pf.toFixed(2) + ') by ' + ad.toFixed(2) + ' &mdash; ' + (locked ? '<strong>locked</strong>' : 'can still flip') + '</li>';
     });
     h += '</ul>';
     return h;
-  }
-
-  function bind() {
-    const root = S.root;
-    root.querySelectorAll("[data-game]").forEach(b => b.addEventListener("click", () => {
-      const gid = b.dataset.game, tid = parseInt(b.dataset.team, 10);
-      if (S.picks[gid] === tid) delete S.picks[gid]; else S.picks[gid] = tid;
-      recompute(); render();
-    }));
-    root.querySelectorAll("[data-po]").forEach(b => b.addEventListener("click", () => {
-      if (b.dataset.po === "clear") S.picks = {};
-      else {
-        S.games.forEach(g => {
-          if (S.picks[g.id] != null) return;
-          const ta = team(g.a), tb = team(g.b);
-          const av = x => x.gp ? x.pf / x.gp : 0;
-          S.picks[g.id] = av(ta) >= av(tb) ? g.a : g.b;
-        });
-      }
-      recompute(); render();
-    }));
-    root.querySelectorAll("[data-sel]").forEach(r => r.addEventListener("click", () => {
-      const id = parseInt(r.dataset.sel, 10); S.sel = (S.sel === id) ? null : id; render();
-    }));
-    const sel = document.getElementById("poTeamSel");
-    if (sel) sel.addEventListener("change", () => { S.sel = sel.value ? parseInt(sel.value, 10) : null; render(); });
   }
 
   window.initPlayoffs = initPlayoffs;
