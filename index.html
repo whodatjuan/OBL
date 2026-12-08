@@ -493,7 +493,8 @@
 
   /* ---------- engine ---------- */
   // teams: [{id, pts (wins + 0.5*ties), pf}], games: [{id, a, b}], picks: {gameId: rosterId}, N: playoff spots
-  function compute(teams, games, picks, N) {
+  function compute(teams, games, picks, N, swing) {
+    if (swing == null) swing = Infinity;
     const T = teams.length, idx = {};
     teams.forEach((t, i) => { idx[t.id] = i; });
     const base = teams.map(t => t.pts);
@@ -515,14 +516,20 @@
       for (let i = 0; i < T; i++) pts[i] = base[i];
       for (let j = 0; j < n; j++) pts[((m >> j) & 1) ? fa[j] : fb[j]] += 1;
       for (let i = 0; i < T; i++) {
-        let better = 0, equal = 0, tiedAhead = 0;
+        let better = 0, ahead = 0, unres = 0, tiedAhead = 0;
         for (let k = 0; k < T; k++) {
           if (k === i) continue;
           if (pts[k] > pts[i]) better++;
-          else if (pts[k] === pts[i]) { equal++; if (pf[k] > pf[i]) tiedAhead++; }
+          else if (pts[k] === pts[i]) {
+            const d = pf[k] - pf[i];
+            if (d > 0) tiedAhead++;
+            if (d > 0 && d >= swing) ahead++;          // points-for lead is locked
+            else if (d < 0 && -d >= swing) { /* locked behind us */ }
+            else unres++;                              // a big enough week could flip it
+          }
         }
-        best[m * T + i] = better + 1;
-        worst[m * T + i] = better + equal + 1;
+        best[m * T + i] = better + ahead + 1;
+        worst[m * T + i] = better + ahead + unres + 1;
         est[m * T + i] = better + tiedAhead + 1;
       }
     }
@@ -563,7 +570,7 @@
   window.__PO = { compute, constants };
 
   /* ---------- UI ---------- */
-  const S = { teams: [], games: [], weeks: [], picks: {}, N: 6, regEnd: 14, sel: null, nameOf: null, res: null, root: null };
+  const S = { swing: Infinity, perWeek: 0, weeksLeft: 0, spreadSrc: '', teams: [], games: [], weeks: [], picks: {}, N: 6, regEnd: 14, sel: null, nameOf: null, res: null, root: null };
 
   function pctOf(a, b) { return b ? Math.round(a / b * 100) : 0; }
 
@@ -584,6 +591,15 @@
     });
     const played = Math.max.apply(null, S.teams.map(t => t.gp));
     S.weeks = []; S.games = []; S.picks = {};
+    // biggest high-low gap between two team scores this season, used to judge if a points-for lead is safe
+    let lo = Infinity, hi = 0;
+    const done = [];
+    for (let w = 1; w <= played; w++) done.push(fetch(base + "/matchups/" + w).then(r => r.ok ? r.json() : []).catch(() => []));
+    (await Promise.all(done)).forEach(wk => (wk || []).forEach(x => { const p = x.points || 0; if (p > 0) { if (p < lo) lo = p; if (p > hi) hi = p; } }));
+    if (!(hi > lo)) { lo = 60; hi = 225; S.spreadSrc = 'default'; } else S.spreadSrc = 'season';
+    S.perWeek = hi - lo; S.lo = lo; S.hi = hi;
+    S.weeksLeft = Math.max(0, S.regEnd - played);
+    S.swing = S.perWeek * S.weeksLeft;
     for (let w = played + 1; w <= S.regEnd; w++) {
       let m = [];
       try { const r = await fetch(base + "/matchups/" + w); if (r.ok) m = await r.json(); } catch (e) { m = []; }
@@ -604,7 +620,7 @@
   }
 
   function recompute() {
-    S.res = compute(S.teams, S.games, S.picks, S.N);
+    S.res = compute(S.teams, S.games, S.picks, S.N, S.swing);
   }
 
   function team(id) { return S.teams.find(t => t.id === id); }
@@ -615,9 +631,10 @@
     const remaining = S.games.length;
     let h = "";
     h += '<div class="po-info"><strong>Top ' + S.N + '</strong> of ' + S.teams.length + ' teams make the playoffs. Regular season ends after <strong>Week ' + S.regEnd + '</strong>. ';
-    h += 'Standings sort by record, then points for (Sleeper\'s default). ';
+    h += 'Ties in the standings are broken by <strong>points for</strong>. ';
     if (!remaining) h += 'The regular season is complete, so these are the final standings.';
     else h += '<strong>' + remaining + '</strong> game' + (remaining === 1 ? '' : 's') + ' left. Tap a team to pick the winner; games you leave open are tested both ways.';
+    h += '<br>A points-for lead counts as <strong>locked</strong> only if it is bigger than the most one team could outscore another over the remaining ' + S.weeksLeft + ' week' + (S.weeksLeft === 1 ? '' : 's') + ' (' + S.perWeek.toFixed(1) + ' per week, the gap between this season\'s ' + (S.spreadSrc === 'season' ? 'best and worst' : 'typical best and worst') + ' team scores: ' + S.hi.toFixed(1) + ' and ' + S.lo.toFixed(1) + '), which is ' + S.swing.toFixed(1) + ' points. Smaller leads can still flip.';
     h += '</div>';
 
     if (remaining) {
@@ -650,7 +667,7 @@
     // standings table, current order
     const order = S.teams.map((t, i) => ({ t, p: res.per[i] })).sort((x, y) => (y.t.pts - x.t.pts) || (y.t.pf - x.t.pf));
     h += '<h3 class="subhead">Playoff picture</h3>';
-    h += '<div class="po-scroll"><table class="po-table"><thead><tr><th>#</th><th>Team</th><th>Rec</th><th class="po-hide-sm">PF</th><th>Status</th><th class="po-hide-sm">Finish</th><th>Chance in</th></tr></thead><tbody>';
+    h += '<div class="po-scroll"><table class="po-table"><thead><tr><th>#</th><th>Team</th><th>Rec</th><th>PF</th><th>Status</th><th class="po-hide-sm">Finish</th><th>Chance in</th></tr></thead><tbody>';
     order.forEach((o, rank) => {
       const p = o.p, t = o.t;
       let chip;
@@ -660,11 +677,11 @@
       const fin = p.minBest === p.maxWorst ? ('#' + p.minBest) : ('#' + p.minBest + '-#' + p.maxWorst);
       const wi = pctOf(p.locked, p.total), wt = pctOf(p.tb, p.total), wo = Math.max(0, 100 - wi - wt);
       const cut = (rank + 1 === S.N) ? ' po-cut' : '';
-      h += '<tr class="clickable' + cut + (S.sel === t.id ? ' sel' : '') + '" data-sel="' + t.id + '"><td>' + (rank + 1) + '</td><td>' + esc(S.nameOf(t.id)) + '</td><td class="num">' + rec(t) + '</td><td class="num po-hide-sm">' + t.pf.toFixed(1) + '</td><td>' + chip + '</td><td class="po-hide-sm">' + fin + '</td>';
+      h += '<tr class="clickable' + cut + (S.sel === t.id ? ' sel' : '') + '" data-sel="' + t.id + '"><td>' + (rank + 1) + '</td><td>' + esc(S.nameOf(t.id)) + '</td><td class="num">' + rec(t) + '</td><td class="num">' + t.pf.toFixed(1) + '</td><td>' + chip + '</td><td class="po-hide-sm">' + fin + '</td>';
       h += '<td><div class="po-bar" title="' + wi + '% in outright, ' + wt + '% depends on tiebreak, ' + wo + '% out"><i class="b-in" style="width:' + wi + '%"></i><i class="b-tb" style="width:' + wt + '%"></i><i class="b-out" style="width:' + wo + '%"></i></div></td></tr>';
     });
     h += '</tbody></table></div>';
-    h += '<div class="po-legend"><span class="sw" style="background:var(--win)"></span>in outright<span class="sw" style="background:var(--mustard)"></span>in only if a tie is broken your way<span class="sw" style="background:var(--loss)"></span>out. The dashed line is the playoff cutoff. Each bar counts every possible outcome of the open games equally (' + res.total + ' outcome' + (res.total === 1 ? '' : 's') + '), so it shows how many ways a team gets in, not how likely the games are.</div>';
+    h += '<div class="po-legend"><span class="sw" style="background:var(--win)"></span>in outright<span class="sw" style="background:var(--mustard)"></span>in only if the points-for tiebreak goes your way<span class="sw" style="background:var(--loss)"></span>out. The dashed line is the playoff cutoff. Each bar counts every possible outcome of the open games equally (' + res.total + ' outcome' + (res.total === 1 ? '' : 's') + '), so it shows how many ways a team gets in, not how likely the games are.</div>';
 
     // team detail
     h += '<h3 class="subhead">What does a team need?</h3>';
@@ -681,17 +698,17 @@
     const nm = esc(S.nameOf(S.sel));
     const gname = (g, w) => esc(S.nameOf(w)) + ' beats ' + esc(S.nameOf(w === g.a ? g.b : g.a)) + ' (Wk ' + g.week + ')';
     let h = '<div class="po-need"><h4>' + nm + '</h4>';
-    if (p.clinched) h += '<div>' + (p.topSeed ? 'Has clinched the #1 seed.' : 'Has clinched a playoff berth in every remaining outcome, tiebreakers included.') + '</div>';
-    else if (p.eliminated) h += '<div>Eliminated: out in every remaining outcome, even if every tie went its way.</div>';
+    if (p.clinched) h += '<div>' + (p.topSeed ? 'Has clinched the #1 seed.' : 'Has clinched a playoff berth in every remaining outcome, with the points-for tiebreak already locked or not needed.') + '</div>';
+    else if (p.eliminated) h += '<div>Eliminated: out in every remaining outcome, even if every points-for tiebreak went its way.</div>';
     else {
-      h += '<div>Makes it outright in <strong>' + pctOf(p.locked, total) + '%</strong> of outcomes, in only on a tiebreak in <strong>' + pctOf(p.tb, total) + '%</strong> (current points for would win it in ' + p.tbWin + ' of ' + p.tb + ' of those), and misses in <strong>' + pctOf(p.out, total) + '%</strong>.</div>';
+      h += '<div>Makes it outright in <strong>' + pctOf(p.locked, total) + '%</strong> of outcomes, in only if the points-for tiebreak goes its way in <strong>' + pctOf(p.tb, total) + '%</strong> (current points for would win that tiebreak in ' + p.tbWin + ' of ' + p.tb + ' of those), and misses in <strong>' + pctOf(p.out, total) + '%</strong>.</div>';
       const lock = constants(res, m => res.worst[m * T + i] <= N);
       const live = constants(res, m => res.best[m * T + i] <= N);
       const dead = constants(res, m => res.best[m * T + i] > N);
       if (lock.count) {
-        h += '<div class="lbl">To get in without needing a tiebreak</div>';
+        h += '<div class="lbl">To get in no matter how the points-for tiebreak goes</div>';
         h += lock.req.length ? '<ul>' + lock.req.map(r => '<li>' + gname(r.game, r.winner) + '</li>').join('') + '</ul>' : '<div class="panel-sub">No single result is required; it takes the right combination.</div>';
-      } else h += '<div class="lbl">To get in without needing a tiebreak</div><div class="panel-sub">Not possible from here; the best case still leaves it tied at the cutoff.</div>';
+      } else h += '<div class="lbl">To get in no matter how the points-for tiebreak goes</div><div class="panel-sub">Not possible from here; even the best case can still come down to points for.</div>';
       if (live.count && live.req.length) {
         h += '<div class="lbl">Cannot make the playoffs unless</div><ul>' + live.req.map(r => '<li>' + gname(r.game, r.winner) + '</li>').join('') + '</ul>';
       }
@@ -713,7 +730,25 @@
         h += '<li>If it loses: in outright in ' + pctOf(loseIn, loseTot) + '% of the other outcomes.</li></ul>';
       }
     }
+    h += tiebreakHtml(i);
     h += '</div>';
+    return h;
+  }
+
+  // points-for race against teams this one could end up tied with
+  function tiebreakHtml(i) {
+    const res = S.res, me = S.teams[i], left = S.weeksLeft;
+    const rivals = S.teams.filter(t => t.id !== me.id && Math.abs(t.pts - me.pts) <= left)
+      .sort((a, b) => b.pf - a.pf);
+    if (!rivals.length) return '';
+    let h = '<div class="lbl">Points-for tiebreaker (' + esc(S.nameOf(me.id)) + ' has ' + me.pf.toFixed(2) + ')</div><ul>';
+    rivals.forEach(t => {
+      const d = me.pf - t.pf, ad = Math.abs(d);
+      const locked = ad >= S.swing && ad > 0;
+      const who = d > 0 ? 'ahead of' : (d < 0 ? 'behind' : 'tied with');
+      h += '<li>' + who + ' ' + esc(S.nameOf(t.id)) + ' (' + t.pf.toFixed(2) + ') by ' + ad.toFixed(2) + ' &mdash; ' + (locked ? '<strong>locked</strong>' : 'can still flip') + '</li>';
+    });
+    h += '</ul>';
     return h;
   }
 
