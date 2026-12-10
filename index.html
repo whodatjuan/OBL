@@ -256,6 +256,7 @@
 
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 
+
   /* ===== Playoff scenarios ===== */
   .po-info { font-size: 13px; color: var(--chalk-dim); background: var(--navy-2); border-left: 3px solid var(--mustard); padding: 10px 14px; margin: 0 0 14px; }
   .po-info strong { color: var(--chalk); }
@@ -310,6 +311,35 @@
   .po-margin { font-size: 12px; color: var(--mustard); text-align: center; min-height: 0; }
   .po-margin:empty { display: none; }
   .po-add { font-size: 11px; color: var(--mustard); }
+
+  .po-toolbar .week-btn.on { background: var(--mustard); color: var(--navy); border-color: var(--mustard); }
+  .po-livebar { margin-top: -4px; }
+  .po-livestat { font-size: 12px; color: var(--chalk-dim); }
+  .po-livebadge { display: inline-flex; align-items: center; gap: 5px; font-weight: 700; letter-spacing: 0.08em; color: #fff; background: var(--loss); padding: 2px 8px; border-radius: 3px; font-size: 11px; margin-right: 6px; }
+  .po-livebadge i { width: 7px; height: 7px; border-radius: 50%; background: #fff; animation: poPulse 1.2s infinite; }
+  @keyframes poPulse { 50% { opacity: 0.25; } }
+  .po-tag { font-size: 13px; color: var(--mustard); margin: 0 0 10px; }
+  .po-tag strong { color: var(--chalk); }
+  .po-celebrate { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 14px; align-items: flex-end; }
+  .po-clinch { background: var(--navy-2); border: 1px solid var(--mustard); border-top: 4px solid var(--mustard); padding: 8px 14px; text-align: center; }
+  .po-clinch .k { font-size: 10px; letter-spacing: 0.12em; color: var(--mustard); font-weight: 700; }
+  .po-clinch .n { font-family: 'Teko', sans-serif; font-size: 22px; line-height: 1.1; }
+  .po-tomb { width: 96px; background: #4a525c; color: #e6e6e6; border-radius: 48px 48px 3px 3px; padding: 16px 6px 8px; text-align: center; border-bottom: 5px solid #2f353c; }
+  .po-tomb .rip { font-family: 'Teko', sans-serif; font-size: 16px; letter-spacing: 0.1em; }
+  .po-tomb .n { font-size: 12px; font-weight: 700; word-break: break-word; }
+  .po-tomb .d { font-size: 10px; opacity: 0.7; }
+  .po-bracket { display: flex; gap: 14px; overflow-x: auto; padding-bottom: 6px; }
+  .po-round { flex: 1 0 220px; display: grid; gap: 8px; align-content: start; }
+  .po-rh { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--mustard); border-bottom: 2px solid var(--rule); padding-bottom: 4px; }
+  .po-match { background: var(--navy-2); border: 1px solid var(--rule); border-left: 3px solid var(--mustard); padding: 8px 10px; display: grid; gap: 4px; font-size: 14px; }
+  .po-match.bye { border-left-color: var(--win); }
+  .po-seed { display: inline-block; min-width: 20px; text-align: center; background: var(--navy-3); color: var(--mustard); font-weight: 700; font-size: 12px; border-radius: 3px; padding: 1px 5px; margin-right: 8px; }
+  .po-mini { font-size: 10px; color: var(--chalk-dim); margin-left: 8px; text-transform: uppercase; letter-spacing: 0.05em; }
+  .po-vs { font-size: 12px; color: var(--chalk-dim); }
+  .po-link { width: 100%; background: var(--navy); color: var(--chalk); border: 1px solid var(--rule); border-radius: 3px; padding: 8px; font-size: 12px; margin-bottom: 8px; }
+  .po-card-img { max-width: 100%; width: 520px; height: auto; border: 1px solid var(--rule); display: block; margin: 6px 0; }
+  .po-team { display: flex; align-items: center; flex-wrap: wrap; }
+
 </style>
 </head>
 <body>
@@ -589,23 +619,28 @@
   window.__PO = { compute, constants };
 
   /* ---------- UI ---------- */
-  const S = { rng: null, perWeek: 0, weeksLeft: 0, spreadSrc: '', teams: [], games: [], weeks: [], picks: {}, scores: {}, eff: {}, N: 6, regEnd: 14, sel: null, nameOf: null, res: null, root: null };
+  const S = { rng: null, perWeek: 0, weeksLeft: 0, spreadSrc: '', teams: [], games: [], weeks: [], picks: {}, scores: {}, eff: {}, N: 6, regEnd: 14, sel: null, nameOf: null, res: null, root: null,
+    base: '', league: null, played: 0, live: false, liveFinal: false, liveFilled: {}, liveAt: null, timer: null, tag: '', prevStat: null, cel: true, delegated: false, shareDone: false };
 
   function pctOf(a, b) { return b ? Math.round(a / b * 100) : 0; }
   function num(v) { const x = parseFloat(v); return isFinite(x) ? x : NaN; }
   function team(id) { return S.teams.find(t => t.id === id); }
   function rec(t) { return t.w + "-" + t.l + (t.t ? "-" + t.t : ""); }
   function scoreOf(g, side) { const s = S.scores[g.id]; return s ? num(s[side]) : NaN; }
+  function avgOf(id) { const t = team(id); return t && t.gp ? t.pf / t.gp : 0; }
+  function statusOf(p) { return p.clinched ? 'in' : (p.eliminated ? 'out' : 'alive'); }
 
   async function initPlayoffs(league, rosters, nameOf, opts) {
     opts = opts || {};
     const root = document.getElementById("playoffRoot");
     if (!root) return;
-    S.root = root; S.nameOf = nameOf;
+    const keep = opts.keep ? { picks: S.picks, scores: S.scores, sel: S.sel, filled: S.liveFilled } : null;
+    S.root = root; S.nameOf = nameOf; S.league = league;
     const st = (league && league.settings) || {};
     S.N = st.playoff_teams || 6;
     S.regEnd = (st.playoff_week_start || 15) - 1;
     const base = opts.apiBase || "https://api.sleeper.app/v1/league/" + league.league_id;
+    S.base = base;
     S.teams = rosters.map(r => {
       const s = r.settings || {};
       return { id: r.roster_id, w: s.wins || 0, l: s.losses || 0, t: s.ties || 0,
@@ -613,7 +648,8 @@
         gp: (s.wins || 0) + (s.losses || 0) + (s.ties || 0) };
     });
     const played = Math.max.apply(null, S.teams.map(t => t.gp));
-    S.weeks = []; S.games = []; S.picks = {}; S.scores = {};
+    S.played = played;
+    S.weeks = []; S.games = []; S.picks = {}; S.scores = {}; S.liveFilled = {};
     // season high and low team scores: sets how far a points-for lead can move in one week
     let lo = Infinity, hi = 0;
     const done = [];
@@ -637,8 +673,51 @@
       S.weeks.push({ week: w, games: wg });
     }
     S.sel = null;
+    if (keep) {
+      S.games.forEach(g => {
+        if (keep.picks[g.id] != null && (keep.picks[g.id] === g.a || keep.picks[g.id] === g.b)) S.picks[g.id] = keep.picks[g.id];
+        if (keep.scores[g.id]) S.scores[g.id] = keep.scores[g.id];
+        if (keep.filled[g.id]) S.liveFilled[g.id] = 1;
+      });
+      if (keep.sel != null && team(keep.sel)) S.sel = keep.sel;
+    } else if (!S.shareDone) {
+      S.shareDone = true;
+      applyShareParam();
+    }
+    if (S.liveFinal) fillFromLive();
     buildGames();
+    syncInputs();
     update();
+  }
+
+  /* ---------- share link ---------- */
+  function b64e(s) { return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+  function b64d(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; return atob(s); }
+  function shareUrl() {
+    const o = { p: {}, s: {}, t: S.sel, g: S.tag || '' };
+    S.games.forEach(g => {
+      if (S.picks[g.id] != null) o.p[g.id] = S.picks[g.id];
+      const sc = S.scores[g.id];
+      if (sc && (sc.a !== undefined || sc.b !== undefined)) o.s[g.id] = { a: sc.a == null ? '' : sc.a, b: sc.b == null ? '' : sc.b };
+    });
+    const base = location.href.split('#')[0].split('?')[0];
+    return base + '?po=' + b64e(JSON.stringify(o)) + '#playoffs';
+  }
+  function applyShareParam() {
+    let tok = null;
+    try { tok = new URLSearchParams(location.search).get('po'); } catch (e) { tok = null; }
+    if (!tok) return;
+    try {
+      const o = JSON.parse(b64d(tok));
+      S.games.forEach(g => {
+        const p = o.p && o.p[g.id];
+        if (p === g.a || p === g.b) S.picks[g.id] = p;
+        const sc = o.s && o.s[g.id];
+        if (sc) S.scores[g.id] = { a: String(sc.a == null ? '' : sc.a), b: String(sc.b == null ? '' : sc.b) };
+      });
+      if (o.t != null && team(o.t)) S.sel = o.t;
+      if (typeof o.g === 'string') S.tag = o.g.slice(0, 40);
+    } catch (e) { /* ignore a bad link */ }
   }
 
   // winner of each game: higher entered score if both are in, otherwise the tapped pick
@@ -671,7 +750,10 @@
     S.res = compute(S.et, S.games, S.eff, S.N, S.rng);
     updateGameState();
     renderResults();
+    const c = document.getElementById('poCard'); if (c) c.innerHTML = '';
   }
+
+  function liveText(g) { return (g.pa || g.pb) ? 'Live score now: ' + g.pa.toFixed(2) + ' - ' + g.pb.toFixed(2) : ''; }
 
   function buildGames() {
     const box = S.root;
@@ -679,8 +761,13 @@
     if (S.games.length) {
       h += '<div class="po-toolbar"><button class="week-btn" type="button" data-po="clear">Clear picks and scores</button>';
       h += '<button class="week-btn" type="button" data-po="avg">Fill scores with season averages</button>';
-      h += '<button class="week-btn" type="button" data-po="fav">Pick the higher-scoring team in every game</button></div>';
-      h += '<div class="panel-sub" style="margin-bottom:6px">Type a score for either team to count it toward points for. Enter both scores in a game and the higher score wins it; tapping a team instead picks the winner without scores. Leave a game empty to test it both ways.</div>';
+      h += '<button class="week-btn" type="button" data-po="fav">Pick the higher-scoring team in every game</button>';
+      h += '<button class="week-btn" type="button" data-po="chaos">Random results</button>';
+      h += '<button class="week-btn" type="button" data-po="upset">Every underdog wins</button></div>';
+      h += '<div class="po-toolbar po-livebar"><button class="week-btn' + (S.live ? ' on' : '') + '" type="button" data-po="live" aria-pressed="' + (S.live ? 'true' : 'false') + '">Live mode: ' + (S.live ? 'on' : 'off') + '</button>';
+      h += '<button class="week-btn' + (S.liveFinal ? ' on' : '') + '" type="button" data-po="liveEnd" aria-pressed="' + (S.liveFinal ? 'true' : 'false') + '">If games ended right now: ' + (S.liveFinal ? 'on' : 'off') + '</button>';
+      h += '<span id="poLiveStat" class="po-livestat"></span></div>';
+      h += '<div class="panel-sub" style="margin-bottom:6px">Type a score for either team to count it toward points for. Enter both scores in a game and the higher score wins it; tapping a team instead picks the winner without scores. Leave a game empty to test it both ways. Live mode refreshes standings and scores from Sleeper every 30 seconds while the games are on, and "if games ended right now" fills in the live scores as if they were final.</div>';
       S.weeks.forEach(wk => {
         if (!wk.games.length) return;
         h += '<div class="po-week">Week ' + wk.week + '</div><div class="po-games">';
@@ -691,15 +778,28 @@
               '<input class="po-score" type="number" step="0.01" inputmode="decimal" placeholder="score" data-game="' + esc(g.id) + '" data-side="' + sd + '" aria-label="Score for ' + esc(S.nameOf(id)) + '"></div>';
           };
           h += '<div class="po-game" data-g="' + esc(g.id) + '">' + side(g.a, 'a') + side(g.b, 'b') + '<div class="po-margin" data-m="' + esc(g.id) + '"></div>';
-          if (g.pa || g.pb) h += '<div class="po-live">Live score now: ' + g.pa.toFixed(2) + ' - ' + g.pb.toFixed(2) + '</div>';
+          h += '<div class="po-live" data-live="' + esc(g.id) + '">' + liveText(g) + '</div>';
           h += '</div>';
         });
         h += '</div>';
       });
     }
     h += '</div><div id="poResults"></div>';
+    if (S.games.length) {
+      h += '<div id="poShare"><h3 class="subhead">Share this scenario</h3>';
+      h += '<div class="po-toolbar"><button class="week-btn" type="button" data-po="copy">Copy share link</button><button class="week-btn" type="button" data-po="card">Make picture card</button></div>';
+      h += '<input id="poLink" class="po-link" type="text" readonly style="display:none" aria-label="Share link"><div id="poCard"></div></div>';
+    }
     box.innerHTML = h;
     bindGames();
+    refreshLiveStat();
+  }
+
+  function syncInputs() {
+    S.root.querySelectorAll('input.po-score').forEach(i => {
+      const sc = S.scores[i.dataset.game];
+      i.value = (sc && sc[i.dataset.side] != null) ? sc[i.dataset.side] : '';
+    });
   }
 
   function updateGameState() {
@@ -719,13 +819,19 @@
     });
   }
 
+  function resetGamesUi() {
+    buildGames();
+    syncInputs();
+    update();
+  }
+
   function bindGames() {
     const root = S.root;
     root.querySelectorAll('.po-pick').forEach(b => b.addEventListener('click', () => {
       const gid = b.dataset.game, tid = parseInt(b.dataset.team, 10);
       const current = S.eff[gid];
       // choosing a winner by tap replaces any scores typed for that game
-      delete S.scores[gid];
+      delete S.scores[gid]; delete S.liveFilled[gid]; S.tag = '';
       root.querySelectorAll('input.po-score[data-game="' + gid + '"]').forEach(i => { i.value = ''; });
       if (current === tid) delete S.picks[gid]; else S.picks[gid] = tid;
       update();
@@ -733,36 +839,131 @@
     root.querySelectorAll('input.po-score').forEach(i => i.addEventListener('change', () => {
       const gid = i.dataset.game;
       const s = S.scores[gid] || (S.scores[gid] = {});
-      s[i.dataset.side] = i.value;
+      s[i.dataset.side] = i.value; delete S.liveFilled[gid]; S.tag = '';
       // typed scores take over from a tapped pick for this game once both are in
       const a = scoreOf({ id: gid }, 'a'), b = scoreOf({ id: gid }, 'b');
       if (!isNaN(a) && !isNaN(b)) delete S.picks[gid];
       update();
     }));
-    root.querySelectorAll('[data-po]').forEach(b => b.addEventListener('click', () => {
-      const act = b.dataset.po;
-      if (act === 'clear') { S.picks = {}; S.scores = {}; }
-      else if (act === 'avg') {
-        S.picks = {}; S.scores = {};
-        S.games.forEach(g => {
-          const ta = team(g.a), tb = team(g.b);
-          const av = x => x.gp ? Math.round(x.pf / x.gp * 10) / 10 : 0;
-          S.scores[g.id] = { a: String(av(ta)), b: String(av(tb)) };
-        });
-      } else {
-        S.games.forEach(g => {
-          if (S.eff[g.id] != null) return;
-          const ta = team(g.a), tb = team(g.b);
-          const av = x => x.gp ? x.pf / x.gp : 0;
-          S.picks[g.id] = av(ta) >= av(tb) ? g.a : g.b;
-        });
-      }
-      buildGames();
-      Object.keys(S.scores).forEach(gid => {
-        ['a', 'b'].forEach(sd => { const el = S.root.querySelector('input.po-score[data-game="' + gid + '"][data-side="' + sd + '"]'); if (el && S.scores[gid][sd] != null) el.value = S.scores[gid][sd]; });
+    if (!S.delegated) {
+      S.delegated = true;
+      root.addEventListener('click', ev => {
+        const b = ev.target.closest && ev.target.closest('[data-po]');
+        if (b && root.contains(b)) onAction(b.dataset.po, b);
       });
-      update();
-    }));
+    }
+  }
+
+  function onAction(act, btn) {
+    if (act === 'clear') { S.picks = {}; S.scores = {}; S.liveFilled = {}; S.liveFinal = false; S.tag = ''; resetGamesUi(); }
+    else if (act === 'avg') {
+      S.picks = {}; S.scores = {}; S.liveFilled = {}; S.tag = '';
+      S.games.forEach(g => {
+        const av = x => x.gp ? Math.round(x.pf / x.gp * 10) / 10 : 0;
+        S.scores[g.id] = { a: String(av(team(g.a))), b: String(av(team(g.b))) };
+      });
+      resetGamesUi();
+    } else if (act === 'fav') {
+      S.tag = '';
+      S.games.forEach(g => {
+        if (S.eff[g.id] != null) return;
+        S.picks[g.id] = avgOf(g.a) >= avgOf(g.b) ? g.a : g.b;
+      });
+      resetGamesUi();
+    } else if (act === 'chaos' || act === 'upset') {
+      S.picks = {}; S.scores = {}; S.liveFilled = {}; S.liveFinal = false;
+      S.games.forEach(g => {
+        if (act === 'chaos') S.picks[g.id] = Math.random() < 0.5 ? g.a : g.b;
+        else S.picks[g.id] = avgOf(g.a) <= avgOf(g.b) ? g.a : g.b;
+      });
+      S.tag = act === 'chaos' ? 'Chaos' : 'Underdogs rule';
+      resetGamesUi();
+    } else if (act === 'dream' || act === 'doom') {
+      applyExtreme(act);
+    } else if (act === 'live') {
+      setLive(!S.live);
+    } else if (act === 'liveEnd') {
+      S.liveFinal = !S.liveFinal;
+      if (S.liveFinal) fillFromLive();
+      else {
+        Object.keys(S.liveFilled).forEach(id => { delete S.scores[id]; });
+        S.liveFilled = {};
+      }
+      S.tag = '';
+      resetGamesUi();
+    } else if (act === 'copy') copyLink(btn);
+    else if (act === 'card') showCard();
+  }
+
+  /* ---------- dream / doomsday scenarios ---------- */
+  function applyExtreme(kind) {
+    if (S.sel == null) return;
+    // start from a clean slate for tapped picks (typed scores stay) so every game is open to the search
+    S.picks = {}; S.liveFilled = Object.keys(S.liveFilled).reduce((o, k) => { if (S.scores[k]) o[k] = 1; return o; }, {});
+    S.eff = effectivePicks(); S.et = engineTeams(); S.res = compute(S.et, S.games, S.eff, S.N, S.rng);
+    const res = S.res; if (!res || res.tooMany) { update(); return; }
+    const i = res.idx[S.sel], T = res.T;
+    let bestM = 0, bestV = null;
+    // rank by the headline measure first, then break ties with the expected finish, then the team's own result
+    const ownJ = res.free.findIndex(g => g.a === S.sel || g.b === S.sel);
+    const ownIsA = ownJ >= 0 && res.free[ownJ].a === S.sel;
+    for (let m = 0; m < res.total; m++) {
+      const b = res.best[m * T + i], w = res.worst[m * T + i], e = res.est[m * T + i];
+      const won = ownJ < 0 ? 0 : (((m >> ownJ) & 1) ? (ownIsA ? 1 : 0) : (ownIsA ? 0 : 1));
+      const v = kind === 'doom' ? w * 1e6 + e * 1e4 + (1 - won) * 1e2 + b : -b * 1e6 - e * 1e4 + won * 1e2 - w;
+      if (bestV === null || v > bestV) { bestV = v; bestM = m; }
+    }
+    res.free.forEach((g, j) => { S.picks[g.id] = ((bestM >> j) & 1) ? g.a : g.b; });
+    S.tag = kind === 'doom' ? 'Doomsday for ' + S.nameOf(S.sel) : 'Dream for ' + S.nameOf(S.sel);
+    const keepSel = S.sel;
+    buildGames(); syncInputs(); S.sel = keepSel; update();
+  }
+
+  /* ---------- live mode ---------- */
+  function fillFromLive() {
+    S.games.forEach(g => {
+      if (!(g.pa || g.pb)) return;
+      const cur = S.scores[g.id];
+      const typed = cur && (cur.a || cur.b) && !S.liveFilled[g.id];
+      if (typed) return;
+      S.scores[g.id] = { a: g.pa.toFixed(2), b: g.pb.toFixed(2) };
+      S.liveFilled[g.id] = 1; delete S.picks[g.id];
+    });
+  }
+  function setLive(on) {
+    S.live = on;
+    if (S.timer) { clearInterval(S.timer); S.timer = null; }
+    if (on) { S.timer = setInterval(liveTick, 30000); liveTick(); }
+    const b = S.root.querySelector('[data-po="live"]');
+    if (b) { b.textContent = 'Live mode: ' + (on ? 'on' : 'off'); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+    refreshLiveStat();
+  }
+  function refreshLiveStat() {
+    const el = document.getElementById('poLiveStat'); if (!el) return;
+    if (!S.live) { el.innerHTML = ''; return; }
+    const t = S.liveAt ? S.liveAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' }) : 'updating';
+    el.innerHTML = '<span class="po-livebadge"><i></i>LIVE</span> last update ' + t;
+  }
+  async function liveTick() {
+    if (!S.live || (typeof document !== 'undefined' && document.hidden)) return;
+    try {
+      const rr = await fetch(S.base + '/rosters');
+      const rosters = rr.ok ? await rr.json() : null;
+      if (rosters && rosters.length) {
+        const played = Math.max.apply(null, rosters.map(r => { const s = r.settings || {}; return (s.wins || 0) + (s.losses || 0) + (s.ties || 0); }));
+        if (played !== S.played) { await initPlayoffs(S.league, rosters, S.nameOf, { apiBase: S.base, keep: true }); S.liveAt = new Date(); refreshLiveStat(); return; }
+      }
+      for (const wk of S.weeks) {
+        let m = [];
+        try { const r = await fetch(S.base + '/matchups/' + wk.week); if (r.ok) m = await r.json(); } catch (e) { m = []; }
+        const pts = {}; (m || []).forEach(x => { pts[x.roster_id] = x.points || 0; });
+        wk.games.forEach(g => { g.pa = pts[g.a] || 0; g.pb = pts[g.b] || 0; });
+      }
+    } catch (e) { /* try again next tick */ }
+    S.liveAt = new Date();
+    S.root.querySelectorAll('.po-live').forEach(el => { const g = S.games.find(x => x.id === el.dataset.live); if (g) el.textContent = liveText(g); });
+    if (S.liveFinal) { fillFromLive(); syncInputs(); update(); }
+    refreshLiveStat();
   }
 
   function lockedLead(a, b) { // is team a's points-for lead over team b locked? (indices into S.et)
@@ -770,6 +971,21 @@
     const d = A.pf - B.pf;
     const bound = gain(B.unk, S.rng.hi) - gain(A.unk, S.rng.lo);
     return d > 0 && d > bound;
+  }
+
+  /* ---------- table rows shared by the table, bubble, bracket and card ---------- */
+  function getRows() {
+    const res = S.res;
+    const proj = {};
+    S.teams.forEach(t => { proj[t.id] = { w: t.w, l: t.l, t: t.t, pts: t.pts, d: 0 }; });
+    S.games.forEach(g => {
+      const w = S.eff[g.id]; if (w == null) return;
+      const l = w === g.a ? g.b : g.a;
+      proj[w].w++; proj[w].pts += 1; proj[w].d++; proj[l].l++; proj[l].d++;
+    });
+    const rows = S.teams.map((t, i) => ({ t, p: res.per[i], e: S.et[i], i, pr: proj[t.id] }));
+    const order = rows.slice().sort((x, y) => (y.pr.pts - x.pr.pts) || (y.e.pf - x.e.pf));
+    return { rows, order };
   }
 
   function renderResults() {
@@ -785,22 +1001,27 @@
       h += '<br>With no score typed in, a team could still add anywhere from ' + S.rng.lo.toFixed(1) + ' to ' + S.rng.hi.toFixed(1) + ' points per game (' + (S.spreadSrc === 'season' ? "this season's lowest and highest team scores" : 'typical lowest and highest team scores') + '), so a points-for lead is <strong>locked</strong> only if no remaining score could erase it. Scores you type in count as exact.';
     }
     h += '</div>';
+    if (S.tag) h += '<div class="po-tag">Scenario: <strong>' + esc(S.tag) + '</strong></div>';
 
     if (res.tooMany) {
       h += '<div class="po-info"><strong>Too many open games to test every outcome (' + res.n + ').</strong> Pick winners or enter scores in at least ' + (res.n - MAX_FREE) + ' more games and the table will fill in.</div>';
       box.innerHTML = h; return;
     }
 
-    // records include games you have decided by tapping a winner or entering both scores
-    const proj = {};
-    S.teams.forEach(t => { proj[t.id] = { w: t.w, l: t.l, t: t.t, pts: t.pts, d: 0 }; });
-    S.games.forEach(g => {
-      const w = S.eff[g.id]; if (w == null) return;
-      const l = w === g.a ? g.b : g.a;
-      proj[w].w++; proj[w].pts += 1; proj[w].d++; proj[l].l++; proj[l].d++;
-    });
-    const rows = S.teams.map((t, i) => ({ t, p: res.per[i], e: S.et[i], i, pr: proj[t.id] }));
-    const order = rows.slice().sort((x, y) => (y.pr.pts - x.pr.pts) || (y.e.pf - x.e.pf));
+    const R = getRows(), rows = R.rows, order = R.order;
+
+    // celebrations: who is in and who is out in this scenario
+    const cur = {}; rows.forEach(o => { cur[o.t.id] = statusOf(o.p); });
+    const newlyIn = S.prevStat ? rows.filter(o => cur[o.t.id] === 'in' && S.prevStat[o.t.id] !== 'in') : [];
+    S.prevStat = cur;
+    const inTeams = order.filter(o => cur[o.t.id] === 'in'), outTeams = order.filter(o => cur[o.t.id] === 'out');
+    if (inTeams.length || outTeams.length) {
+      h += '<div class="po-celebrate">';
+      inTeams.forEach(o => { h += '<div class="po-clinch"><div class="k">' + (o.p.topSeed ? 'CLINCHED #1' : 'CLINCHED') + '</div><div class="n">' + esc(S.nameOf(o.t.id)) + '</div></div>'; });
+      outTeams.forEach(o => { h += '<div class="po-tomb" title="' + esc(S.nameOf(o.t.id)) + ' is eliminated"><div class="rip">R.I.P.</div><div class="n">' + esc(S.nameOf(o.t.id)) + '</div><div class="d">Eliminated</div></div>'; });
+      h += '</div>';
+    }
+
     h += '<h3 class="subhead">Playoff picture</h3>';
     h += '<div class="po-scroll"><table class="po-table"><thead><tr><th>#</th><th>Team</th><th>Rec</th><th>PF</th><th>Status</th><th class="po-hide-sm">Finish</th><th>Chance in</th></tr></thead><tbody>';
     order.forEach((o, rank) => {
@@ -819,18 +1040,120 @@
     h += '</tbody></table></div>';
     h += '<div class="po-legend"><span class="sw" style="background:var(--win)"></span>in outright<span class="sw" style="background:var(--mustard)"></span>in only if the points-for tiebreak goes your way<span class="sw" style="background:var(--loss)"></span>out. The dashed line is the playoff cutoff. PF includes any scores you typed (shown as +), and a * after a record means it includes games you have decided. Each bar counts every possible outcome of the open games equally (' + res.total + ' outcome' + (res.total === 1 ? '' : 's') + '), so it shows how many ways a team gets in, not how likely the games are.</div>';
 
+    h += bubbleHtml(order);
+
     h += '<h3 class="subhead">What does a team need?</h3>';
     h += '<div class="po-toolbar"><select id="poTeamSel"><option value="">Choose a team…</option>';
     order.forEach(o => { h += '<option value="' + o.t.id + '"' + (S.sel === o.t.id ? ' selected' : '') + '>' + esc(S.nameOf(o.t.id)) + '</option>'; });
     h += '</select></div><div id="poNeed">' + needHtml() + '</div>';
+
+    h += bracketHtml(order);
+
     box.innerHTML = h;
     box.querySelectorAll('[data-sel]').forEach(r => r.addEventListener('click', () => {
-      const id = parseInt(r.dataset.sel, 10); S.sel = (S.sel === id) ? null : id; renderResults();
+      const id = parseInt(r.dataset.sel, 10); S.sel = (S.sel === id) ? null : id; renderResults(); celebrateSel();
     }));
     const sel = document.getElementById('poTeamSel');
-    if (sel) sel.addEventListener('change', () => { S.sel = sel.value ? parseInt(sel.value, 10) : null; renderResults(); });
+    if (sel) sel.addEventListener('change', () => { S.sel = sel.value ? parseInt(sel.value, 10) : null; renderResults(); celebrateSel(); });
+    if (newlyIn.length) confetti();
+    else if (S.cel && inTeams.length && panelActive()) { S.cel = false; confetti(); }
   }
 
+  function panelActive() { const p = document.getElementById('panel-playoffs'); return !!(p && p.classList.contains('active')); }
+  function celebrateSel() {
+    if (S.sel == null || !S.res || S.res.tooMany) return;
+    const p = S.res.per[S.res.idx[S.sel]];
+    if (p && p.clinched) confetti();
+  }
+  // one celebration for teams that really clinched, the first time the tab is opened
+  function celebrateWhenOpened() {
+    if (!S.cel || !S.res || S.res.tooMany) return;
+    if (S.res.per.some(p => p.clinched) && panelActive()) { S.cel = false; confetti(); }
+  }
+  const tabBtn = document.querySelector('.tab-btn[data-tab="playoffs"]');
+  if (tabBtn) tabBtn.addEventListener('click', () => setTimeout(celebrateWhenOpened, 150));
+
+  /* ---------- confetti ---------- */
+  function confetti() {
+    try {
+      if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const old = document.getElementById('poConfetti'); if (old) old.remove();
+      const c = document.createElement('canvas'); c.id = 'poConfetti';
+      c.width = window.innerWidth; c.height = window.innerHeight;
+      c.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:9999';
+      const x = c.getContext('2d'); if (!x) return;
+      document.body.appendChild(c);
+      const cols = ['#e4a73b', '#f4f1e8', '#3f9b62', '#d9534f', '#5aa9e6'];
+      const ps = [];
+      for (let k = 0; k < 140; k++) ps.push({ x: c.width * (0.15 + Math.random() * 0.7), y: -20 - Math.random() * c.height * 0.3, vx: (Math.random() - 0.5) * 5, vy: 2 + Math.random() * 4, s: 5 + Math.random() * 6, r: Math.random() * 6, vr: (Math.random() - 0.5) * 0.3, col: cols[k % cols.length] });
+      const t0 = Date.now();
+      (function frame() {
+        const age = Date.now() - t0;
+        x.clearRect(0, 0, c.width, c.height);
+        ps.forEach(p => { p.x += p.vx; p.y += p.vy; p.vy += 0.05; p.r += p.vr; x.save(); x.translate(p.x, p.y); x.rotate(p.r); x.fillStyle = p.col; x.globalAlpha = Math.max(0, 1 - age / 3200); x.fillRect(-p.s / 2, -p.s / 3, p.s, p.s * 0.6); x.restore(); });
+        if (age < 3200) requestAnimationFrame(frame); else c.remove();
+      })();
+    } catch (e) { /* decoration only */ }
+  }
+
+  /* ---------- bubble watch ---------- */
+  function bubbleHtml(order) {
+    const N = S.N;
+    const alive = order.filter(o => !o.p.clinched && !o.p.eliminated);
+    let h = '<h3 class="subhead">Bubble watch</h3>';
+    if (!alive.length) return h + '<div class="panel-sub">Every spot is settled in this scenario.</div>';
+    const ref = order[N - 1]; if (!ref) return '';
+    h += '<div class="panel-sub" style="margin-bottom:6px">Teams still fighting for a spot, measured against ' + esc(S.nameOf(ref.t.id)) + ', the team holding the last spot (#' + N + ') in this scenario.</div>';
+    h += '<div class="po-scroll"><table class="po-table"><thead><tr><th>#</th><th>Team</th><th>Rec</th><th>PF</th><th>Wins vs line</th><th>PF vs line</th></tr></thead><tbody>';
+    alive.forEach(o => {
+      const rank = order.indexOf(o) + 1;
+      const isRef = o === ref;
+      const dw = o.pr.pts - ref.pr.pts, dp = o.e.pf - ref.e.pf;
+      const wtxt = isRef ? 'on the line' : (dw === 0 ? 'level' : (dw > 0 ? '+' + dw + ' game' + (dw === 1 ? '' : 's') : Math.abs(dw) + ' back'));
+      const ptxt = isRef ? '' : (dp >= 0 ? '+' : '&minus;') + Math.abs(dp).toFixed(1);
+      h += '<tr' + (isRef ? ' class="po-cut"' : '') + '><td>' + rank + '</td><td>' + esc(S.nameOf(o.t.id)) + '</td><td class="num">' + rec(o.pr) + '</td><td class="num">' + o.e.pf.toFixed(1) + '</td><td>' + wtxt + '</td><td class="num">' + ptxt + '</td></tr>';
+    });
+    h += '</tbody></table></div>';
+    return h;
+  }
+
+  /* ---------- bracket ---------- */
+  function bracketHtml(order) {
+    const N = S.N; if (N < 2 || order.length < N) return '';
+    const seeds = order.slice(0, N);
+    let P = 1; while (P < N) P *= 2;
+    const byes = P - N, rounds = Math.round(Math.log(P) / Math.LN2);
+    const nm = s => {
+      const o = seeds[s - 1];
+      return '<div class="po-team"><span class="po-seed">' + s + '</span><span class="po-bn">' + esc(S.nameOf(o.t.id)) + '</span>' + (o.p.clinched ? '' : '<span class="po-mini">not clinched</span>') + '</div>';
+    };
+    const wkOf = r => 'Wk ' + (S.regEnd + r);
+    const rname = r => r === rounds ? 'Championship' : (r === rounds - 1 && rounds > 2 ? 'Semifinals' : 'Round ' + r);
+    let h = '<h3 class="subhead">Bracket if this scenario plays out</h3>';
+    h += '<div class="panel-sub" style="margin-bottom:6px">Seeds follow this scenario&rsquo;s standings. Assumes a standard bracket: when the field is not a power of two the top seeds get byes, and teams are re-seeded each round. If your league&rsquo;s playoff settings differ, treat the later rounds as a guide.</div><div class="po-bracket">';
+    for (let r = 1; r <= rounds; r++) {
+      h += '<div class="po-round"><div class="po-rh">' + rname(r) + ' &middot; ' + wkOf(r) + '</div>';
+      if (r === 1) {
+        const m = (N - byes) / 2;
+        for (let j = 0; j < m; j++) h += '<div class="po-match">' + nm(byes + 1 + j) + '<span class="po-vs">vs</span>' + nm(N - j) + '</div>';
+        for (let b = 1; b <= byes; b++) h += '<div class="po-match bye">' + nm(b) + '<span class="po-vs">first-round bye</span></div>';
+      } else if (r === 2 && byes > 0) {
+        for (let b = 1; b <= byes; b++) {
+          const other = byes === 2 ? (b === 1 ? 'lowest remaining seed' : 'the other Round 1 winner') : 'a Round 1 winner';
+          h += '<div class="po-match">' + nm(b) + '<span class="po-vs">vs ' + other + '</span></div>';
+        }
+        const extra = Math.max(0, P / 4 - byes);
+        for (let e = 0; e < extra; e++) h += '<div class="po-match"><span class="po-vs">Round 1 winners meet</span></div>';
+      } else {
+        h += '<div class="po-match"><span class="po-vs">' + (r === rounds ? 'Last two teams standing' : 'Winners advance and are re-seeded') + '</span></div>';
+      }
+      h += '</div>';
+    }
+    h += '</div>';
+    return h;
+  }
+
+  /* ---------- needs ---------- */
   function needHtml() {
     if (S.sel == null) return '<div class="panel-sub">Pick a team above (or tap a row) to see what it needs.</div>';
     const res = S.res, i = res.idx[S.sel], p = res.per[i], T = res.T, N = res.N, total = res.total;
@@ -862,9 +1185,44 @@
         h += '<li>If it wins: in outright in ' + pctOf(winIn, winTot) + '% of the other outcomes.</li>';
         h += '<li>If it loses: in outright in ' + pctOf(loseIn, loseTot) + '% of the other outcomes.</li></ul>';
       }
+      h += scoreNeedHtml(i);
+      h += '<div class="po-toolbar" style="margin-top:12px"><button class="week-btn" type="button" data-po="dream">Show the dream scenario</button><button class="week-btn" type="button" data-po="doom">Show the doomsday scenario</button></div>';
     }
     h += tiebreakHtml(i);
     h += '</div>';
+    return h;
+  }
+
+  // concrete score targets for the points-for tiebreak
+  function scoreNeedHtml(i) {
+    const me = S.et[i], myId = S.teams[i].id, left = S.weeksLeft;
+    if (!me.unk) return '';
+    let h = '<div class="lbl">What score do I need?</div><ul>';
+    const own = S.games.find(g => (g.a === myId || g.b === myId) && isNaN(scoreOf(g, g.a === myId ? 'a' : 'b')));
+    if (own) {
+      const oppId = own.a === myId ? own.b : own.a, oppScore = scoreOf(own, own.a === myId ? 'b' : 'a');
+      h += '<li>To win Week ' + own.week + ': score more than ' + esc(S.nameOf(oppId)) + (isNaN(oppScore) ? ', who averages ' + avgOf(oppId).toFixed(1) + ' this season (you average ' + avgOf(myId).toFixed(1) + ').' : ' (' + oppScore.toFixed(2) + ' entered).') + '</li>';
+    }
+    const rivals = S.et.map((e, k) => k).filter(k => k !== i && Math.abs(S.teams[k].pts - S.teams[i].pts) <= left)
+      .sort((a, b) => Math.abs(S.et[a].pf - me.pf) - Math.abs(S.et[b].pf - me.pf)).slice(0, 6);
+    rivals.forEach(k => {
+      const r = S.et[k], rid = S.teams[k].id, rn = esc(S.nameOf(rid));
+      const direct = S.games.find(g => (g.a === myId && g.b === rid) || (g.a === rid && g.b === myId));
+      if (direct && r.unk && isNaN(scoreOf(direct, direct.a === myId ? 'a' : 'b'))) {
+        h += '<li>vs ' + rn + ': you play each other in Week ' + direct.week + ', so the win decides the record first. Points for only matters if you end level.</li>';
+        return;
+      }
+      const ravg = avgOf(rid), expected = r.pf + r.unk * ravg, need = expected - me.pf;
+      const per = need / me.unk;
+      const who = r.unk ? 'if ' + rn + ' scores their season average of ' + ravg.toFixed(1) + (r.unk > 1 ? ' in each of ' + r.unk + ' games' : '') : rn + ' is already at ' + r.pf.toFixed(2);
+      if (per <= 0) h += '<li>To stay ahead of ' + rn + ' on points for: you already are, ' + who + '. Any score keeps you ahead.</li>';
+      else {
+        const t = Math.floor(per * 100) / 100 + 0.01;
+        const hard = t > S.rng.hi ? ' That is above this season&rsquo;s highest team score (' + S.rng.hi.toFixed(1) + '), so it is out of reach unless they score well below average.' : (t > S.rng.hi * 0.9 ? ' That would be close to a season-best score.' : '');
+        h += '<li>To finish ahead of ' + rn + ' on points for: <strong>' + t.toFixed(2) + '</strong>' + (me.unk > 1 ? ' per game over ' + me.unk + ' games' : '') + ', ' + who + '.' + hard + '</li>';
+      }
+    });
+    h += '</ul>';
     return h;
   }
 
@@ -883,6 +1241,66 @@
     });
     h += '</ul>';
     return h;
+  }
+
+  /* ---------- link + picture card ---------- */
+  function copyLink(btn) {
+    const url = shareUrl();
+    const inp = document.getElementById('poLink');
+    if (inp) { inp.style.display = 'block'; inp.value = url; inp.focus(); inp.select(); }
+    const orig = btn.textContent;
+    const ok = () => { btn.textContent = 'Link copied'; setTimeout(() => { btn.textContent = orig; }, 1800); };
+    try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(url).then(ok, () => {}); return; } } catch (e) { /* fall through */ }
+    try { if (document.execCommand('copy')) ok(); } catch (e) { /* the link is selected for manual copy */ }
+  }
+
+  function cardDataUrl() {
+    const res = S.res; if (!res || res.tooMany) return null;
+    const R = getRows(), order = R.order;
+    const W = 1080, rowH = 58, top = 250, H = top + order.length * rowH + 120;
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const x = c.getContext('2d'); if (!x) return null;
+    const css = getComputedStyle(document.documentElement);
+    const v = (n, d) => (css.getPropertyValue(n) || '').trim() || d;
+    const navy = v('--navy', '#131a21'), navy2 = v('--navy-2', '#1c2530'), gold = v('--mustard', '#e4a73b'), chalk = v('--chalk', '#f4f1e8'), dim = v('--chalk-dim', '#c9c4b6'), win = v('--win', '#2f7d4f'), loss = v('--loss', '#b23a3a');
+    const F = "Teko, 'Work Sans', Impact, sans-serif";
+    x.fillStyle = navy; x.fillRect(0, 0, W, H);
+    x.fillStyle = gold; x.fillRect(0, 0, W, 10);
+    x.fillStyle = gold; x.font = '600 30px ' + F; x.fillText('ONE BITE FANTASY LEAGUE', 48, 70);
+    let head, sub;
+    if (S.sel != null) {
+      const i = res.idx[S.sel], p = res.per[i];
+      head = S.nameOf(S.sel) + ': the path';
+      sub = p.clinched ? 'Clinched a playoff spot' : (p.eliminated ? 'Eliminated' : 'Best finish #' + p.minBest + ', worst #' + p.maxWorst + ', in outright in ' + pctOf(p.locked, p.total) + '% of outcomes');
+    } else { head = 'Playoff picture'; sub = 'Top ' + S.N + ' make it. Points for breaks ties.'; }
+    x.fillStyle = chalk; x.font = '700 84px ' + F; x.fillText(head, 48, 150);
+    x.fillStyle = dim; x.font = '400 30px ' + F; x.fillText(sub, 48, 204);
+    if (S.tag) { x.fillStyle = gold; x.font = '600 30px ' + F; const tw = x.measureText(S.tag.toUpperCase()).width; x.textAlign = 'right'; x.fillText(S.tag.toUpperCase(), W - 48, 70); x.textAlign = 'left'; }
+    order.forEach((o, k) => {
+      const y = top + k * rowH;
+      if (S.sel === o.t.id) { x.fillStyle = navy2; x.fillRect(32, y, W - 64, rowH - 6); x.fillStyle = gold; x.fillRect(32, y, 6, rowH - 6); }
+      x.fillStyle = dim; x.font = '600 32px ' + F; x.fillText(String(k + 1), 56, y + 38);
+      x.fillStyle = chalk; x.font = '600 36px ' + F; x.fillText(S.nameOf(o.t.id), 110, y + 38);
+      x.fillStyle = dim; x.font = '500 32px ' + F; x.textAlign = 'right';
+      x.fillText(rec(o.pr), 560, y + 38); x.fillText(o.e.pf.toFixed(1), 720, y + 38);
+      x.textAlign = 'left';
+      const st = o.p.clinched ? 'CLINCHED' : (o.p.eliminated ? 'OUT' : 'ALIVE');
+      const colr = o.p.clinched ? win : (o.p.eliminated ? loss : navy2);
+      x.fillStyle = colr; x.fillRect(780, y + 8, 240, 36);
+      if (!o.p.clinched && !o.p.eliminated) { x.strokeStyle = gold; x.lineWidth = 2; x.strokeRect(781, y + 9, 238, 34); }
+      x.fillStyle = (o.p.clinched || o.p.eliminated) ? '#fff' : gold; x.font = '600 26px ' + F; x.textAlign = 'center'; x.fillText(st, 900, y + 36); x.textAlign = 'left';
+      if (k + 1 === S.N) { x.strokeStyle = gold; x.lineWidth = 2; x.setLineDash([10, 8]); x.beginPath(); x.moveTo(40, y + rowH - 3); x.lineTo(W - 40, y + rowH - 3); x.stroke(); x.setLineDash([]); }
+    });
+    x.fillStyle = dim; x.font = '400 26px ' + F;
+    x.fillText('Made with the Playoff Scenarios tab  |  whodatjuan.github.io/OBL', 48, H - 48);
+    return c.toDataURL('image/png');
+  }
+  function showCard() {
+    const box = document.getElementById('poCard'); if (!box) return;
+    let url = null;
+    try { url = cardDataUrl(); } catch (e) { url = null; }
+    if (!url) { box.innerHTML = '<div class="panel-sub">' + (S.res && S.res.tooMany ? 'Fill in more of the scenario first (too many open games), then try again.' : 'This browser could not draw the picture. The share link still works.') + '</div>'; return; }
+    box.innerHTML = '<img class="po-card-img" alt="Playoff scenario card" src="' + url + '"><div class="po-toolbar"><a class="week-btn" download="one-bite-playoff-scenario.png" href="' + url + '">Download picture</a></div><div class="panel-sub">Press and hold the picture to save it on a phone, or use the download button.</div>';
   }
 
   window.initPlayoffs = initPlayoffs;
@@ -1729,7 +2147,7 @@ document.getElementById("refreshBtn").addEventListener("click", () => {
   renderWaiverWire();
   renderTrades();
   renderNewsTab();
-  if (window.__league && window.__rosters) fetch("https://api.sleeper.app/v1/league/" + LEAGUE_ID + "/rosters").then(r => r.json()).then(rs => initPlayoffs(window.__league, rs, window.__poName)).catch(e => console.error(e));
+  if (window.__league && window.__rosters) fetch("https://api.sleeper.app/v1/league/" + LEAGUE_ID + "/rosters").then(r => r.json()).then(rs => initPlayoffs(window.__league, rs, window.__poName, { keep: true })).catch(e => console.error(e));
 });
 
 init();

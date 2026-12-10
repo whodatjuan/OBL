@@ -1,0 +1,37 @@
+PLAYOFF SCENARIOS: WHAT'S NEW (post-able to the league chat)
+================================================================
+Open the Command Center and tap "Playoff Scenarios".
+
+THE BASICS (already there)
+- Tap a team in any Week 14 game to pick the winner, or type both scores. The higher score wins and counts toward points for.
+- Points for breaks ties. Every table, status and "what does a team need?" panel follows that rule.
+
+NEW THIS WEEK
+1. What score do I need?
+   Pick a team under "What does a team need?" and look for the "What score do I need?" list. It gives concrete numbers, for example "to finish ahead of Caullyn on points for: 176.93, if Caullyn scores their season average." It also warns you when a target is above the season-high score.
+
+2. Dream and doomsday scenarios
+   With a team selected, tap "Show the dream scenario" (best case for that team) or "Show the doomsday scenario" (worst case). The whole page updates to that scenario.
+
+3. Chaos buttons
+   "Random results" fills every game with random winners. "Every underdog wins" picks the lower-scoring team (by season average) in every game.
+
+4. Bubble watch
+   A table of every team still fighting for a spot, showing how many games and how many points for each is from the last playoff spot.
+
+5. Bracket
+   Shows the seeds, byes and first-round matchups for whatever scenario is on the screen. It assumes a standard bracket (byes for the top seeds, re-seeding each round). Check it against your league's playoff settings.
+
+6. Celebrations
+   Gold "CLINCHED" badges and confetti when a team clinches (in a scenario you build, or for real when the tab is first opened). Teams that are out get a tombstone.
+
+7. Share it
+   "Copy share link" gives a link that opens the page with your exact picks and scores. "Make picture card" creates an image of the playoff picture to post in the chat.
+
+8. Live mode (use it during games)
+   "Live mode" refreshes standings and scores from Sleeper every 30 seconds and shows a LIVE tag. "If games ended right now" fills in the current live scores as if they were final. Live scores are partial until games finish, so treat that as a what-if.
+
+GOOD TO KNOW
+- After Week 14 finishes, Sleeper's records update and the tab shows the final standings by itself.
+- The bars count every possible outcome equally. They show how many ways a team gets in, not how likely each game is.
+- To refresh the site: upload the new index.html in GitHub, replacing the old one.
