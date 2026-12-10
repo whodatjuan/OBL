@@ -340,6 +340,41 @@
   .po-card-img { max-width: 100%; width: 520px; height: auto; border: 1px solid var(--rule); display: block; margin: 6px 0; }
   .po-team { display: flex; align-items: center; flex-wrap: wrap; }
 
+  /* ===== Season tab ===== */
+  .ss-callouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; margin: 0 0 14px; }
+  .ss-call { background: var(--navy-2); border: 1px solid var(--rule); border-left: 4px solid var(--mustard); padding: 10px 14px; }
+  .ss-call.good { border-left-color: var(--win); } .ss-call.bad { border-left-color: var(--loss); }
+  .ss-call .k, .ss-fact .k, .ss-award .k, .ss-champ .k { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--mustard); }
+  .ss-call .n, .ss-award .n { font-family: 'Teko', sans-serif; font-size: 26px; line-height: 1.1; }
+  .ss-call .d, .ss-fact .d, .ss-award .d { font-size: 12px; color: var(--chalk-dim); }
+  .ss-lbar { position: relative; height: 10px; min-width: 90px; background: var(--navy-3); border-radius: 2px; }
+  .ss-lbar::after { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--chalk-dim); }
+  .ss-lbar i { position: absolute; top: 0; bottom: 0; display: block; }
+  .ss-lbar i.pos { background: var(--win); } .ss-lbar i.neg { background: var(--loss); }
+  .ss-wrap { background: var(--navy-2); border: 1px solid var(--rule); border-top: 5px solid var(--mustard); padding: 16px; margin-top: 8px; }
+  .ss-wk { font-size: 11px; letter-spacing: 0.12em; color: var(--mustard); }
+  .ss-wn { font-family: 'Teko', sans-serif; font-size: 44px; line-height: 1.05; }
+  .ss-wt { font-family: 'Teko', sans-serif; font-size: 22px; color: var(--mustard); letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 10px; }
+  .ss-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+  .ss-fact { background: var(--navy); border-left: 3px solid var(--mustard); padding: 8px 12px; }
+  .ss-fact .v { font-family: 'Teko', sans-serif; font-size: 30px; line-height: 1.1; }
+  .ss-champ { text-align: center; background: var(--navy-2); border: 2px solid var(--mustard); padding: 18px; margin: 0 0 14px; }
+  .ss-champ .n { font-family: 'Teko', sans-serif; font-size: 54px; line-height: 1; color: var(--mustard); }
+  .ss-champ .d { color: var(--chalk-dim); }
+  .ss-tm { display: flex; justify-content: space-between; gap: 8px; padding: 4px 6px; background: var(--navy-3); }
+  .ss-tm.win { background: var(--win); color: #fff; font-weight: 700; } .ss-tm.lose { opacity: 0.5; } .ss-tm.tbd { color: var(--chalk-dim); font-style: italic; }
+  .ss-tm b { font-family: 'Teko', sans-serif; font-size: 17px; font-weight: 500; }
+  .ss-prob { height: 8px; background: var(--navy-3); border-radius: 2px; overflow: hidden; } .ss-prob i { display: block; height: 100%; background: var(--mustard); }
+  .ss-pv { font-size: 12px; color: var(--chalk-dim); line-height: 1.5; }
+  .ss-form { display: grid; gap: 12px; max-width: 560px; }
+  .ss-form .field { display: grid; gap: 4px; } .ss-form label { font-size: 13px; }
+  .ss-form select, .ss-form input[type="text"], .ss-form input[type="number"] { background: var(--navy); color: var(--chalk); border: 1px solid var(--rule); border-radius: 3px; padding: 9px 10px; font-size: 15px; width: 100%; }
+  .ss-game { border: 1px solid var(--rule); background: var(--navy-2); padding: 8px 12px; display: grid; gap: 6px; }
+  .ss-game legend { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--mustard); padding: 0 6px; }
+  .ss-game label { display: flex; gap: 8px; align-items: center; font-size: 15px; padding: 4px 0; }
+  .ss-awards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+  .ss-award { background: var(--navy-2); border: 1px solid var(--mustard); padding: 10px 14px; }
+
 </style>
 </head>
 <body>
@@ -354,6 +389,7 @@
     <button class="tab-btn" data-tab="rankings" type="button">Power Rankings</button>
     <button class="tab-btn" data-tab="matchups" type="button">Matchups</button>
     <button class="tab-btn" data-tab="playoffs" type="button">Playoff Scenarios</button>
+    <button class="tab-btn" data-tab="season" type="button">Season</button>
     <button class="tab-btn" data-tab="waivers" type="button">Waiver Wire</button>
     <button class="tab-btn" data-tab="trades" type="button">Trade Block</button>
     <button class="tab-btn" data-tab="mailbag" type="button">Mailbag</button>
@@ -412,6 +448,14 @@
 
   <!-- ===== Power Rankings ===== -->
   <!-- ===== Playoff scenarios ===== -->
+  <section class="panel" id="panel-season">
+    <div class="panel-head">
+      <h2>Season</h2>
+      <div class="panel-sub">Luck index, team season cards, the playoff bracket, trophy room, pick'em and awards</div>
+    </div>
+    <div id="seasonRoot"><div class="panel-sub">Loading&hellip;</div></div>
+  </section>
+
   <section class="panel" id="panel-playoffs">
     <div class="panel-head">
       <h2>Playoff Scenarios</h2>
@@ -519,6 +563,459 @@
 </main>
 
 <footer>One Bite Fantasy League &middot; Full PPR &middot; Data via Sleeper API</footer>
+
+<script>
+/* ============================================================
+   SEASON TAB: luck index, team Wrapped cards, live playoff bracket
+   with win-probability previews, trophy room, pick'em, awards ballot.
+   Everything is computed in the browser from live Sleeper data.
+
+   LEAGUE DATA YOU EDIT (paste new values here; the rest is automatic)
+   ============================================================ */
+// Seasons from before Sleeper (or anything the API doesn't carry): {season, champion, runnerUp, note}
+const TROPHIES = [];
+
+// Pick'em games, used only if Sleeper hasn't posted the bracket yet: {id, label, a, b}
+const PICKEM_GAMES = [];
+// Pick'em scoring, shown above the form
+const PICKEM_RULES = "1 point for each correct pick in Round 1, 2 in the semifinals, 3 for the championship. Closest guess to the championship game's combined score breaks ties.";
+// Pick'em leaderboard (post this after each round): {name, points, note}
+const PICKEM_BOARD = [];
+// Date the pick'em and ballot close, shown on the forms (leave "" to hide)
+const PICKEM_CLOSES = "";
+
+// Awards ballot results (post after voting closes): {category, winner, note}
+const AWARDS_RESULTS = [];
+const AWARDS_CLOSES = "";
+
+(function () {
+  const API = "https://api.sleeper.app/v1";
+  const CATS = [
+    { id: "mvp_manager", label: "Manager of the Year", type: "team", hint: "Best job running a team, not just the luckiest" },
+    { id: "most_improved", label: "Most Improved Team", type: "team", hint: "Biggest jump from where they started" },
+    { id: "comeback", label: "Comeback Team of the Year", type: "team", hint: "Turned the season around" },
+    { id: "bust_team", label: "Biggest Disappointment", type: "team", hint: "Expected more" },
+    { id: "best_pickup", label: "Best Waiver Pickup", type: "text", hint: "Player name and who picked him up" },
+    { id: "best_trade", label: "Best Trade of the Year", type: "text", hint: "Who traded what" },
+    { id: "worst_move", label: "Worst Decision of the Year", type: "text", hint: "A start, a drop, a trade. Keep it friendly." },
+    { id: "mvp_player", label: "League MVP (player)", type: "text", hint: "Most valuable player to a fantasy roster" }
+  ];
+
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+  async function j(url) { const r = await fetch(url); if (!r.ok) throw new Error(url + " " + r.status); return r.json(); }
+  function erf(x) { const s = x < 0 ? -1 : 1; x = Math.abs(x); const t = 1 / (1 + 0.3275911 * x); const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x); return s * y; }
+  function phi(z) { return 0.5 * (1 + erf(z / Math.SQRT2)); }
+  function mean(a) { return a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0; }
+  function sd(a) { if (a.length < 2) return 0; const m = mean(a); return Math.sqrt(a.reduce((s, x) => s + (x - m) * (x - m), 0) / (a.length - 1)); }
+  function signed(x, d) { d = d == null ? 1 : d; return (x >= 0 ? "+" : "−") + Math.abs(x).toFixed(d); }
+
+  const S = { view: "luck", league: null, rosters: [], nameOf: null, stats: null, weeks: {}, played: 0, regEnd: 14, pws: 15, bracket: null, loserBracket: null, history: null, sel: null, root: null, ready: false, sent: null, base: "" };
+
+  /* ---------- data ---------- */
+  async function load(league, rosters, nameOf) {
+    S.league = league; S.rosters = rosters; S.nameOf = nameOf;
+    const st = league.settings || {};
+    S.pws = st.playoff_week_start || 15; S.regEnd = S.pws - 1;
+    S.base = API + "/league/" + league.league_id;
+    S.played = Math.max.apply(null, rosters.map(r => { const s = r.settings || {}; return (s.wins || 0) + (s.losses || 0) + (s.ties || 0); }));
+    const last = Math.min(18, S.pws + 3);
+    const ws = [];
+    for (let w = 1; w <= last; w++) ws.push(j(S.base + "/matchups/" + w).catch(() => []));
+    const all = await Promise.all(ws);
+    S.weeks = {};
+    all.forEach((m, i) => { S.weeks[i + 1] = m || []; });
+    try { S.bracket = await j(S.base + "/winners_bracket"); } catch (e) { S.bracket = []; }
+    try { S.loserBracket = await j(S.base + "/losers_bracket"); } catch (e) { S.loserBracket = []; }
+    computeStats();
+  }
+
+  function computeStats() {
+    const ids = S.rosters.map(r => r.roster_id), T = ids.length;
+    const st = {};
+    ids.forEach(id => { st[id] = { id, games: [], scores: [], w: 0, l: 0, t: 0, apW: 0, apL: 0, apT: 0, pf: 0, pa: 0, streak: 0, bestStreak: 0, cur: 0 }; });
+    for (let w = 1; w <= Math.min(S.regEnd, S.played); w++) {
+      const m = S.weeks[w] || [], by = {};
+      m.forEach(x => { if (x.matchup_id != null) (by[x.matchup_id] = by[x.matchup_id] || []).push(x); });
+      const pts = {}; m.forEach(x => { pts[x.roster_id] = x.points || 0; });
+      if (!Object.keys(pts).some(k => pts[k] > 0)) continue;
+      ids.forEach(a => {
+        if (pts[a] == null) return;
+        ids.forEach(b => { if (a === b || pts[b] == null) return; if (pts[a] > pts[b]) st[a].apW++; else if (pts[a] < pts[b]) st[a].apL++; else st[a].apT++; });
+      });
+      Object.keys(by).forEach(k => {
+        if (by[k].length !== 2) return;
+        const A = by[k][0], B = by[k][1], pa = A.points || 0, pb = B.points || 0;
+        [[A, B, pa, pb], [B, A, pb, pa]].forEach(q => {
+          const me = st[q[0].roster_id], opp = q[1].roster_id;
+          if (!me) return;
+          const res = q[2] > q[3] ? 'W' : (q[2] < q[3] ? 'L' : 'T');
+          me.games.push({ w, pts: q[2], opp, oppPts: q[3], res });
+          me.scores.push(q[2]); me.pf += q[2]; me.pa += q[3];
+          if (res === 'W') { me.w++; me.cur++; if (me.cur > me.bestStreak) me.bestStreak = me.cur; } else { if (res === 'L') me.l++; else me.t++; me.cur = 0; }
+        });
+      });
+    }
+    const gp = Math.max(1, Math.max.apply(null, ids.map(id => st[id].games.length)));
+    ids.forEach(id => {
+      const t = st[id], g = t.games.length;
+      t.avg = g ? t.pf / g : 0; t.sd = sd(t.scores);
+      t.expW = (t.apW + 0.5 * t.apT) / Math.max(1, T - 1);
+      t.actW = t.w + 0.5 * t.t;
+      t.luck = t.actW - t.expW;
+      t.recent = mean(t.scores.slice(-4));
+      t.best = t.games.reduce((m, x) => (!m || x.pts > m.pts) ? x : m, null);
+      t.worst = t.games.reduce((m, x) => (!m || x.pts < m.pts) ? x : m, null);
+      t.bigW = t.games.filter(x => x.res === 'W').reduce((m, x) => (!m || x.pts - x.oppPts > m.pts - m.oppPts) ? x : m, null);
+      t.bigL = t.games.filter(x => x.res === 'L').reduce((m, x) => (!m || x.oppPts - x.pts > m.oppPts - m.pts) ? x : m, null);
+      // luck calls: wins with a bottom-half score, losses with a top-half score
+      t.steals = 0; t.beats = 0;
+      t.games.forEach(x => {
+        const wk = (S.weeks[x.w] || []).map(y => y.points || 0).sort((a, b) => a - b), med = wk[Math.floor(wk.length / 2)] || 0;
+        if (x.res === 'W' && x.pts < med) t.steals++;
+        if (x.res === 'L' && x.pts >= med) t.beats++;
+      });
+    });
+    const sdAvg = mean(ids.map(id => st[id].sd));
+    const pfRank = ids.slice().sort((a, b) => st[b].pf - st[a].pf);
+    ids.forEach(id => {
+      const t = st[id]; t.pfRank = pfRank.indexOf(id) + 1;
+      if (t.pfRank === 1) t.tag = "Points Machine";
+      else if (t.luck >= 1.5) t.tag = "Lucky Charm";
+      else if (t.luck <= -1.5) t.tag = "Cursed";
+      else if (sdAvg && t.sd >= sdAvg * 1.25) t.tag = "Boom or Bust";
+      else if (sdAvg && t.sd <= sdAvg * 0.75) t.tag = "Steady Eddie";
+      else t.tag = "Grinder";
+    });
+    S.stats = st; S.gp = gp;
+  }
+
+  // chance team a beats team b, from season and recent scoring (an estimate, not a promise)
+  function winProb(a, b) {
+    const A = S.stats[a], B = S.stats[b]; if (!A || !B || !A.scores.length || !B.scores.length) return 0.5;
+    const mu = t => 0.5 * t.avg + 0.5 * (t.recent || t.avg);
+    const sg = t => Math.max(t.sd, 15);
+    return phi((mu(A) - mu(B)) / Math.sqrt(sg(A) * sg(A) + sg(B) * sg(B)));
+  }
+
+  /* ---------- views ---------- */
+  const VIEWS = [["luck", "Luck Index"], ["wrapped", "Team Wrapped"], ["bracket", "Playoff Bracket"], ["trophy", "Trophy Room"], ["pickem", "Pick'em"], ["awards", "Awards Ballot"]];
+  function shell() {
+    let h = '<div class="po-toolbar ss-nav" id="ssNav">';
+    VIEWS.forEach(v => { h += '<button class="week-btn' + (S.view === v[0] ? ' on' : '') + '" type="button" data-ss="' + v[0] + '">' + v[1] + '</button>'; });
+    h += '</div><div id="ssBody"></div>';
+    S.root.innerHTML = h;
+    S.root.querySelectorAll('[data-ss]').forEach(b => b.addEventListener('click', () => { S.view = b.dataset.ss; shell(); renderView(); }));
+  }
+  function renderView() {
+    const body = document.getElementById('ssBody'); if (!body) return;
+    try {
+      if (S.view === 'luck') body.innerHTML = luckHtml();
+      else if (S.view === 'wrapped') { body.innerHTML = wrappedHtml(); bindWrapped(); }
+      else if (S.view === 'bracket') { body.innerHTML = bracketHtml(); }
+      else if (S.view === 'trophy') { body.innerHTML = '<div class="panel-sub">Loading past seasons&hellip;</div>'; trophy(body); }
+      else if (S.view === 'pickem') { body.innerHTML = pickemHtml(); bindForm('pickem'); }
+      else if (S.view === 'awards') { body.innerHTML = awardsHtml(); bindForm('awards'); }
+    } catch (e) { console.error(e); body.innerHTML = '<div class="panel-sub">Couldn&rsquo;t build this view right now.</div>'; }
+    if (S.sent) { const n = document.getElementById('ssSent'); if (n) n.innerHTML = '<div class="po-info"><strong>Sent.</strong> Thanks, your ' + (S.sent === 'pickem' ? 'picks are' : 'ballot is') + ' in. If you send another one, the latest counts.</div>'; }
+  }
+
+  /* ----- luck index ----- */
+  function luckHtml() {
+    const rows = S.rosters.map(r => S.stats[r.roster_id]).filter(t => t.games.length);
+    if (!rows.length) return '<div class="panel-sub">Luck index appears once games are played.</div>';
+    rows.sort((a, b) => b.luck - a.luck);
+    const maxAbs = Math.max(1, Math.max.apply(null, rows.map(t => Math.abs(t.luck))));
+    const lucky = rows[0], unlucky = rows[rows.length - 1];
+    let h = '<div class="po-info">Everyone plays all 11 other teams every week in your head: <strong>all-play record</strong> is how you would do if you faced the whole league each week. <strong>Luck</strong> is actual wins minus the wins that all-play record predicts. Positive means the schedule has been kind.</div>';
+    h += '<div class="ss-callouts"><div class="ss-call good"><div class="k">Luckiest</div><div class="n">' + esc(S.nameOf(lucky.id)) + '</div><div class="d">' + signed(lucky.luck) + ' wins &middot; ' + lucky.steals + ' win' + (lucky.steals === 1 ? '' : 's') + ' with a bottom-half score</div></div>';
+    h += '<div class="ss-call bad"><div class="k">Most robbed</div><div class="n">' + esc(S.nameOf(unlucky.id)) + '</div><div class="d">' + signed(unlucky.luck) + ' wins &middot; ' + unlucky.beats + ' loss' + (unlucky.beats === 1 ? '' : 'es') + ' with a top-half score</div></div></div>';
+    h += '<div class="po-scroll"><table class="po-table"><thead><tr><th>#</th><th>Team</th><th>Record</th><th class="po-hide-sm">All-play</th><th class="po-hide-sm">Exp. wins</th><th>Luck</th><th></th></tr></thead><tbody>';
+    rows.forEach((t, i) => {
+      const pct = Math.round(Math.abs(t.luck) / maxAbs * 50);
+      const bar = '<div class="ss-lbar"><i class="' + (t.luck >= 0 ? 'pos' : 'neg') + '" style="width:' + pct + '%;' + (t.luck >= 0 ? 'left:50%' : 'right:50%') + '"></i></div>';
+      h += '<tr><td>' + (i + 1) + '</td><td>' + esc(S.nameOf(t.id)) + '</td><td class="num">' + t.w + '-' + t.l + (t.t ? '-' + t.t : '') + '</td><td class="num po-hide-sm">' + t.apW + '-' + t.apL + '</td><td class="num po-hide-sm">' + t.expW.toFixed(1) + '</td><td class="num">' + signed(t.luck) + '</td><td>' + bar + '</td></tr>';
+    });
+    h += '</tbody></table></div>';
+    h += '<div class="po-legend">Regular season through Week ' + Math.min(S.played, S.regEnd) + '. "Top-half score" means at or above the median score that week.</div>';
+    return h;
+  }
+
+  /* ----- wrapped ----- */
+  function wrappedHtml() {
+    let h = '<div class="po-info">Pick a team to see its season at a glance. Download the card to post it in the chat.</div><div class="po-toolbar"><select id="ssTeam"><option value="">Choose a team&hellip;</option>';
+    S.rosters.map(r => r.roster_id).sort((a, b) => S.nameOf(a).toLowerCase().localeCompare(S.nameOf(b).toLowerCase())).forEach(id => { h += '<option value="' + id + '"' + (S.sel === id ? ' selected' : '') + '>' + esc(S.nameOf(id)) + '</option>'; });
+    h += '</select></div><div id="ssCard">' + cardHtml() + '</div>';
+    return h;
+  }
+  function facts(t) {
+    const g = x => x ? 'Wk ' + x.w + ' vs ' + S.nameOf(x.opp) : '';
+    const nem = {};
+    t.games.forEach(x => { if (x.res === 'L') nem[x.opp] = (nem[x.opp] || 0) + (x.oppPts - x.pts); });
+    const nemId = Object.keys(nem).sort((a, b) => nem[b] - nem[a])[0];
+    return [
+      ['Record', t.w + '-' + t.l + (t.t ? '-' + t.t : ''), 'Points for #' + t.pfRank + ' of ' + S.rosters.length],
+      ['Points for', t.pf.toFixed(1), t.avg.toFixed(1) + ' per game'],
+      ['All-play record', t.apW + '-' + t.apL, 'would win ' + t.expW.toFixed(1) + ' of ' + t.games.length],
+      ['Luck', signed(t.luck) + ' wins', t.luck > 0.5 ? 'the schedule was kind' : (t.luck < -0.5 ? 'the schedule was cruel' : 'about what you earned')],
+      ['Best week', t.best ? t.best.pts.toFixed(1) : '-', g(t.best)],
+      ['Worst week', t.worst ? t.worst.pts.toFixed(1) : '-', g(t.worst)],
+      ['Biggest win', t.bigW ? '+' + (t.bigW.pts - t.bigW.oppPts).toFixed(1) : '-', g(t.bigW)],
+      ['Toughest loss', t.bigL ? '−' + (t.bigL.oppPts - t.bigL.pts).toFixed(1) : '-', g(t.bigL)],
+      ['Longest win streak', String(t.bestStreak), t.bestStreak === 1 ? 'game' : 'games'],
+      ['Nemesis', nemId ? S.nameOf(parseInt(nemId, 10)) : 'none', nemId ? 'took the most points off you in losses' : 'no losses yet']
+    ];
+  }
+  function cardHtml() {
+    if (S.sel == null || !S.stats[S.sel]) return '<div class="panel-sub">Pick a team above.</div>';
+    const t = S.stats[S.sel], f = facts(t);
+    let h = '<div class="ss-wrap"><div class="ss-wk">ONE BITE FANTASY LEAGUE</div><div class="ss-wn">' + esc(S.nameOf(t.id)) + '</div><div class="ss-wt">' + esc(t.tag) + '</div><div class="ss-grid">';
+    f.forEach(x => { h += '<div class="ss-fact"><div class="k">' + esc(x[0]) + '</div><div class="v">' + esc(x[1]) + '</div><div class="d">' + esc(x[2]) + '</div></div>'; });
+    h += '</div></div><div class="po-toolbar"><button class="week-btn" type="button" id="ssDl">Download card</button></div><div id="ssImg"></div>';
+    return h;
+  }
+  function bindWrapped() {
+    const sel = document.getElementById('ssTeam');
+    sel.addEventListener('change', () => { S.sel = sel.value ? parseInt(sel.value, 10) : null; document.getElementById('ssCard').innerHTML = cardHtml(); bindDl(); });
+    bindDl();
+  }
+  function bindDl() {
+    const b = document.getElementById('ssDl'); if (!b) return;
+    b.addEventListener('click', () => {
+      let url = null; try { url = wrappedCanvas(S.stats[S.sel]); } catch (e) { url = null; }
+      const box = document.getElementById('ssImg');
+      box.innerHTML = url ? '<img class="po-card-img" alt="Season card" src="' + url + '"><div class="po-toolbar"><a class="week-btn" download="one-bite-season-' + S.sel + '.png" href="' + url + '">Download picture</a></div><div class="panel-sub">On a phone, press and hold the picture to save it.</div>' : '<div class="panel-sub">This browser could not draw the picture.</div>';
+    });
+  }
+  function wrappedCanvas(t) {
+    const W = 1080, H = 1580, c = document.createElement('canvas'); c.width = W; c.height = H;
+    const x = c.getContext('2d'); if (!x) return null;
+    const css = getComputedStyle(document.documentElement), v = (n, d) => (css.getPropertyValue(n) || '').trim() || d;
+    const navy = v('--navy', '#131a21'), navy2 = v('--navy-2', '#1c2530'), gold = v('--mustard', '#e4a73b'), chalk = v('--chalk', '#f4f1e8'), dim = v('--chalk-dim', '#c9c4b6');
+    const F = "Teko, 'Work Sans', Impact, sans-serif";
+    x.fillStyle = navy; x.fillRect(0, 0, W, H); x.fillStyle = gold; x.fillRect(0, 0, W, 12);
+    x.fillStyle = gold; x.font = '600 32px ' + F; x.fillText('ONE BITE FANTASY LEAGUE  |  SEASON IN REVIEW', 56, 84);
+    x.fillStyle = chalk; x.font = '700 120px ' + F; x.fillText(S.nameOf(t.id), 56, 220);
+    x.fillStyle = gold; x.font = '600 52px ' + F; x.fillText(t.tag.toUpperCase(), 56, 290);
+    const f = facts(t), cw = 480, ch = 210;
+    f.forEach((q, i) => {
+      const col = i % 2, row = Math.floor(i / 2), X = 56 + col * (cw + 8), Y = 350 + row * (ch + 14);
+      x.fillStyle = navy2; x.fillRect(X, Y, cw, ch); x.fillStyle = gold; x.fillRect(X, Y, 6, ch);
+      x.fillStyle = gold; x.font = '600 28px ' + F; x.fillText(q[0].toUpperCase(), X + 26, Y + 44);
+      x.fillStyle = chalk; x.font = '700 76px ' + F; x.fillText(q[1], X + 26, Y + 125);
+      x.fillStyle = dim; x.font = '400 28px ' + F; x.fillText(q[2].length > 34 ? q[2].slice(0, 33) + '…' : q[2], X + 26, Y + 172);
+    });
+    x.fillStyle = dim; x.font = '400 28px ' + F; x.fillText('whodatjuan.github.io/OBL', 56, H - 40);
+    return c.toDataURL('image/png');
+  }
+
+  /* ----- playoff bracket + previews ----- */
+  function nameMaybe(id) { return id == null ? null : S.nameOf(id); }
+  function bracketHtml() {
+    const br = S.bracket || [];
+    let h = '';
+    if (!br.length) {
+      return '<div class="po-info">The bracket appears here as soon as Sleeper posts it (once the regular season ends). Until then, use the <strong>Playoff Scenarios</strong> tab to see how the seeds could shake out.</div>';
+    }
+    const champ = br.find(m => m.p === 1 && m.w != null);
+    if (champ) {
+      h += '<div class="ss-champ"><div class="k">LEAGUE CHAMPION</div><div class="n">' + esc(S.nameOf(champ.w)) + '</div><div class="d">defeated ' + esc(S.nameOf(champ.l)) + '</div></div>';
+      setTimeout(() => { if (window.__poConfetti && S.view === 'bracket' && !S.celebrated) { S.celebrated = true; window.__poConfetti(); } }, 300);
+    }
+    h += renderBracket(br, 'Playoff bracket', true);
+    if ((S.loserBracket || []).length) h += renderBracket(S.loserBracket, 'Consolation bracket', false);
+    h += '<div class="po-legend">Win chances are an estimate from each team&rsquo;s season scoring average and its last four games, with a realistic range of weekly swings. They show who is favored, not who will win.</div>';
+    return h;
+  }
+  function renderBracket(br, title, preview) {
+    const byM = {}; br.forEach(m => { byM[m.m] = m; });
+    const rounds = {}; br.forEach(m => { (rounds[m.r] = rounds[m.r] || []).push(m); });
+    const rk = Object.keys(rounds).map(Number).sort((a, b) => a - b), last = rk[rk.length - 1];
+    const resolve = (v, from) => {
+      if (v != null) return { id: v };
+      if (from) { const k = from.w != null ? 'w' : 'l', ref = byM[from[k]]; if (ref) { const id = ref[k]; if (id != null) return { id }; return { label: (k === 'w' ? 'Winner' : 'Loser') + ' of game ' + ref.m }; } }
+      return { label: 'TBD' };
+    };
+    const wkOf = r => S.pws + r - 1;
+    const ptsOf = (r, id) => { const x = (S.weeks[wkOf(r)] || []).find(y => y.roster_id === id); return x ? x.points : null; };
+    let h = '<h3 class="subhead">' + title + '</h3><div class="po-bracket">';
+    rk.forEach(r => {
+      h += '<div class="po-round"><div class="po-rh">' + (r === last ? 'Final round' : 'Round ' + r) + ' &middot; Wk ' + wkOf(r) + '</div>';
+      rounds[r].sort((a, b) => a.m - b.m).forEach(m => {
+        const A = resolve(m.t1, m.t1_from), B = resolve(m.t2, m.t2_from);
+        const done = m.w != null;
+        const row = (T, id) => {
+          if (T.id == null) return '<div class="ss-tm tbd">' + esc(T.label) + '</div>';
+          const p = ptsOf(r, T.id), win = done && m.w === T.id;
+          return '<div class="ss-tm' + (win ? ' win' : (done ? ' lose' : '')) + '"><span>' + esc(S.nameOf(T.id)) + '</span><b>' + (p ? p.toFixed(2) : '') + '</b></div>';
+        };
+        const place = m.p === 1 ? 'Championship' : (m.p ? 'Game for #' + m.p : '');
+        h += '<div class="po-match">' + (place ? '<div class="po-vs"><strong>' + place + '</strong></div>' : '') + row(A) + row(B);
+        if (preview && !done && A.id != null && B.id != null) {
+          const p = winProb(A.id, B.id), a = S.stats[A.id], b = S.stats[B.id];
+          const h2h = []; a.games.forEach(x => { if (x.opp === B.id) h2h.push(x); });
+          h += '<div class="ss-prob" title="Estimated win chance"><i style="width:' + Math.round(p * 100) + '%"></i></div>';
+          h += '<div class="po-vs">' + esc(S.nameOf(p >= 0.5 ? A.id : B.id)) + ' favored, ' + Math.round(Math.max(p, 1 - p) * 100) + '%</div>';
+          h += '<div class="ss-pv">' + esc(S.nameOf(A.id)) + ': ' + a.avg.toFixed(1) + ' avg, ' + a.recent.toFixed(1) + ' last 4, all-play ' + a.apW + '-' + a.apL + '<br>' + esc(S.nameOf(B.id)) + ': ' + b.avg.toFixed(1) + ' avg, ' + b.recent.toFixed(1) + ' last 4, all-play ' + b.apW + '-' + b.apL;
+          if (h2h.length) h += '<br>This season: ' + h2h.map(x => (x.res === 'W' ? esc(S.nameOf(A.id)) : esc(S.nameOf(B.id))) + ' won Wk ' + x.w + ' (' + x.pts.toFixed(1) + '-' + x.oppPts.toFixed(1) + ')').join('; ');
+          h += '</div>';
+        }
+        h += '</div>';
+      });
+      h += '</div>';
+    });
+    return h + '</div>';
+  }
+
+  /* ----- trophy room ----- */
+  async function trophy(body) {
+    try {
+      if (!S.history) S.history = await loadHistory();
+      body.innerHTML = trophyHtml();
+    } catch (e) { console.error(e); body.innerHTML = '<div class="panel-sub">Couldn&rsquo;t load past seasons right now.</div>'; }
+  }
+  async function loadHistory() {
+    const seasons = []; let id = S.league.league_id, guard = 0;
+    while (id && id !== '0' && guard++ < 8) {
+      let lg, rs, us, wb;
+      try { [lg, rs, us, wb] = await Promise.all([j(API + '/league/' + id), j(API + '/league/' + id + '/rosters'), j(API + '/league/' + id + '/users'), j(API + '/league/' + id + '/winners_bracket').catch(() => [])]); } catch (e) { break; }
+      seasons.push({ id, lg, rs, us, wb });
+      id = lg.previous_league_id;
+    }
+    return seasons;
+  }
+  function trophyHtml() {
+    const H = S.history || [];
+    const nameByUser = {};
+    H.forEach(s => { s.us.forEach(u => { if (!nameByUser[u.user_id]) nameByUser[u.user_id] = u.display_name || u.username; }); });
+    const own = {}; // owner -> totals
+    const rows = [];
+    H.forEach(s => {
+      const ownerOf = {}; s.rs.forEach(r => { ownerOf[r.roster_id] = r.owner_id; });
+      const nm = rid => nameByUser[ownerOf[rid]] || 'Unknown';
+      const fin = (s.wb || []).find(m => m.p === 1 && m.w != null);
+      const rsTop = s.rs.slice().sort((a, b) => ((b.settings || {}).wins || 0) - ((a.settings || {}).wins || 0) || (((b.settings || {}).fpts || 0) - ((a.settings || {}).fpts || 0)))[0];
+      rows.push({ season: s.lg.season, champion: fin ? nm(fin.w) : null, runnerUp: fin ? nm(fin.l) : null, top: rsTop ? nm(rsTop.roster_id) : '', topRec: rsTop ? ((rsTop.settings || {}).wins || 0) + '-' + ((rsTop.settings || {}).losses || 0) : '', inProgress: !fin });
+      const inPlayoffs = {}; (s.wb || []).forEach(m => { [m.t1, m.t2].forEach(t => { if (typeof t === 'number') inPlayoffs[t] = 1; }); });
+      s.rs.forEach(r => {
+        const o = r.owner_id; if (!o) return; const st = r.settings || {};
+        const a = own[o] || (own[o] = { name: nameByUser[o] || 'Unknown', seasons: 0, w: 0, l: 0, t: 0, pf: 0, titles: 0, finals: 0, po: 0 });
+        a.seasons++; a.w += st.wins || 0; a.l += st.losses || 0; a.t += st.ties || 0; a.pf += (st.fpts || 0) + (st.fpts_decimal || 0) / 100;
+        if (inPlayoffs[r.roster_id]) a.po++;
+        if (fin && fin.w === r.roster_id) { a.titles++; a.finals++; } else if (fin && fin.l === r.roster_id) a.finals++;
+      });
+    });
+    let h = '';
+    if (!rows.length) return '<div class="panel-sub">No season history found.</div>';
+    h += '<h3 class="subhead">Champions</h3><div class="po-scroll"><table class="po-table"><thead><tr><th>Season</th><th>Champion</th><th>Runner-up</th><th class="po-hide-sm">Best regular season</th></tr></thead><tbody>';
+    rows.forEach(r => { h += '<tr><td>' + esc(r.season) + '</td><td>' + (r.champion ? '<strong>' + esc(r.champion) + '</strong>' : '<span class="po-mini">in progress</span>') + '</td><td>' + esc(r.runnerUp || '') + '</td><td class="po-hide-sm">' + esc(r.top) + (r.topRec ? ' (' + r.topRec + ')' : '') + '</td></tr>'; });
+    TROPHIES.forEach(t => { h += '<tr><td>' + esc(t.season) + '</td><td><strong>' + esc(t.champion) + '</strong></td><td>' + esc(t.runnerUp || '') + '</td><td class="po-hide-sm">' + esc(t.note || '') + '</td></tr>'; });
+    h += '</tbody></table></div>';
+    const list = Object.keys(own).map(k => own[k]).sort((a, b) => (b.titles - a.titles) || (b.finals - a.finals) || (b.w - a.w));
+    h += '<h3 class="subhead">All-time table</h3><div class="po-scroll"><table class="po-table"><thead><tr><th>Manager</th><th>Titles</th><th class="po-hide-sm">Finals</th><th class="po-hide-sm">Playoffs</th><th>Record</th><th class="po-hide-sm">Win %</th><th class="po-hide-sm">Seasons</th></tr></thead><tbody>';
+    list.forEach(a => { const g = a.w + a.l + a.t; h += '<tr><td>' + esc(a.name) + '</td><td class="num">' + a.titles + '</td><td class="num po-hide-sm">' + a.finals + '</td><td class="num po-hide-sm">' + a.po + '</td><td class="num">' + a.w + '-' + a.l + (a.t ? '-' + a.t : '') + '</td><td class="num po-hide-sm">' + (g ? Math.round((a.w + 0.5 * a.t) / g * 100) : 0) + '%</td><td class="num po-hide-sm">' + a.seasons + '</td></tr>'; });
+    h += '</tbody></table></div><div class="po-legend">Built from every season Sleeper has linked to this league. The current season counts toward totals as it is played. Seasons from before Sleeper can be added in the TROPHIES list.</div>';
+    return h;
+  }
+
+  /* ----- forms (email through FormSubmit, like the Mailbag) ----- */
+  function nextUrl(kind) { return location.origin + location.pathname + '?sent=' + kind + '#season'; }
+  function voterSelect(id) {
+    let h = '<select id="' + id + '" name="Voter" required><option value="">Who are you?</option>';
+    S.rosters.map(r => r.roster_id).sort((a, b) => S.nameOf(a).toLowerCase().localeCompare(S.nameOf(b).toLowerCase())).forEach(rid => { h += '<option value="' + esc(S.nameOf(rid)) + '">' + esc(S.nameOf(rid)) + '</option>'; });
+    return h + '</select>';
+  }
+  function pickGames() {
+    const out = [];
+    const br = S.bracket || [];
+    if (br.length) {
+      const byM = {}; br.forEach(m => { byM[m.m] = m; });
+      const open = br.filter(m => m.w == null);
+      const lo = open.length ? Math.min.apply(null, open.map(m => m.r)) : null;
+      if (lo != null) open.filter(m => m.r === lo).sort((a, b) => a.m - b.m).forEach(m => {
+        const A = m.t1, B = m.t2;
+        if (typeof A === 'number' && typeof B === 'number') out.push({ id: 'r' + m.r + 'm' + m.m, label: (m.p === 1 ? 'Championship' : 'Round ' + m.r + ', game ' + m.m), a: S.nameOf(A), b: S.nameOf(B) });
+      });
+    }
+    return out.length ? out : PICKEM_GAMES;
+  }
+  function pickemHtml() {
+    const games = pickGames();
+    let h = '<div class="po-info"><strong>How it works:</strong> ' + esc(PICKEM_RULES) + (PICKEM_CLOSES ? ' <strong>Closes ' + esc(PICKEM_CLOSES) + '.</strong>' : '') + ' Picks are emailed to the commissioner, who posts the leaderboard below. Send it again to change your picks; the latest one counts.</div><div id="ssSent"></div>';
+    if (PICKEM_BOARD.length) {
+      h += '<h3 class="subhead">Leaderboard</h3><div class="po-scroll"><table class="po-table"><thead><tr><th>#</th><th>Manager</th><th>Points</th><th class="po-hide-sm">Notes</th></tr></thead><tbody>';
+      PICKEM_BOARD.slice().sort((a, b) => b.points - a.points).forEach((r, i) => { h += '<tr><td>' + (i + 1) + '</td><td>' + esc(r.name) + '</td><td class="num">' + esc(r.points) + '</td><td class="po-hide-sm">' + esc(r.note || '') + '</td></tr>'; });
+      h += '</tbody></table></div>';
+    }
+    h += '<h3 class="subhead">Make your picks</h3>';
+    if (!games.length) return h + '<div class="panel-sub">Picks open as soon as the playoff matchups are set.</div>';
+    h += '<form class="ss-form" id="ssForm" method="POST"><div class="field">' + voterSelect('ssVoter') + '</div>';
+    games.forEach((g, i) => {
+      h += '<fieldset class="ss-game"><legend>' + esc(g.label) + '</legend><label><input type="radio" name="g' + i + '" value="' + esc(g.a) + '" required> ' + esc(g.a) + '</label><label><input type="radio" name="g' + i + '" value="' + esc(g.b) + '"> ' + esc(g.b) + '</label></fieldset>';
+    });
+    h += '<div class="field"><label for="ssTb">Championship game combined score (tiebreaker)</label><input type="number" step="0.01" id="ssTb" name="Tiebreaker total" placeholder="e.g. 245.5"></div>';
+    h += formTail('pickem');
+    return h + '</form>';
+  }
+  function awardsHtml() {
+    let h = '<div class="po-info"><strong>League awards.</strong> Vote once per category. You can&rsquo;t vote for your own team. Ballots are emailed to the commissioner and tallied after voting closes.' + (AWARDS_CLOSES ? ' <strong>Closes ' + esc(AWARDS_CLOSES) + '.</strong>' : '') + '</div><div id="ssSent"></div>';
+    if (AWARDS_RESULTS.length) {
+      h += '<h3 class="subhead">Winners</h3><div class="ss-awards">';
+      AWARDS_RESULTS.forEach(a => { h += '<div class="ss-award"><div class="k">' + esc(a.category) + '</div><div class="n">' + esc(a.winner) + '</div>' + (a.note ? '<div class="d">' + esc(a.note) + '</div>' : '') + '</div>'; });
+      h += '</div>';
+    }
+    h += '<h3 class="subhead">Cast your ballot</h3><form class="ss-form" id="ssForm" method="POST"><div class="field">' + voterSelect('ssVoter') + '</div>';
+    CATS.forEach(c => {
+      h += '<div class="field"><label>' + esc(c.label) + '</label>';
+      if (c.type === 'team') {
+        h += '<select name="' + esc(c.label) + '" data-cat="team"><option value="">No vote</option>';
+        S.rosters.map(r => r.roster_id).sort((a, b) => S.nameOf(a).toLowerCase().localeCompare(S.nameOf(b).toLowerCase())).forEach(rid => { h += '<option value="' + esc(S.nameOf(rid)) + '">' + esc(S.nameOf(rid)) + '</option>'; });
+        h += '</select>';
+      } else h += '<input type="text" name="' + esc(c.label) + '" maxlength="120" placeholder="' + esc(c.hint) + '">';
+      h += '<div class="po-vs">' + esc(c.hint) + '</div></div>';
+    });
+    h += formTail('awards');
+    return h + '</form>';
+  }
+  function formTail(kind) {
+    return '<input type="text" name="_honey" style="display:none" tabindex="-1" autocomplete="off"><input type="hidden" name="_captcha" value="false"><input type="hidden" name="_subject" id="ssSubject"><input type="hidden" name="_next" id="ssNext"><input type="hidden" name="Form" value="' + (kind === 'pickem' ? 'Pick\'em' : 'Awards ballot') + '"><div class="po-toolbar"><button class="week-btn on" type="submit">' + (kind === 'pickem' ? 'Submit picks' : 'Submit ballot') + '</button></div><div class="mailbag-status" id="ssErr"></div>';
+  }
+  function bindForm(kind) {
+    const f = document.getElementById('ssForm'); if (!f) return;
+    f.addEventListener('submit', e => {
+      const err = document.getElementById('ssErr');
+      const honey = f.querySelector('input[name="_honey"]').value; if (honey) { e.preventDefault(); return; }
+      const email = (typeof MAILBAG_EMAIL !== 'undefined') ? MAILBAG_EMAIL : '';
+      if (!email || email === 'YOUR_EMAIL@example.com') { e.preventDefault(); err.textContent = 'Submissions are not set up yet.'; return; }
+      const voter = document.getElementById('ssVoter').value;
+      if (!voter) { e.preventDefault(); err.textContent = 'Choose who you are first.'; return; }
+      if (kind === 'awards') {
+        const self = [...f.querySelectorAll('select[data-cat="team"]')].filter(s => s.value === voter);
+        if (self.length) { e.preventDefault(); err.textContent = 'You can’t vote for your own team.'; return; }
+        if (![...f.querySelectorAll('select[data-cat="team"], input[type="text"]:not([name="_honey"])')].some(x => x.value.trim())) { e.preventDefault(); err.textContent = 'Fill in at least one category.'; return; }
+      }
+      f.action = 'https://formsubmit.co/' + encodeURIComponent(email);
+      document.getElementById('ssSubject').value = '[One Bite ' + (kind === 'pickem' ? 'Pick\'em' : 'Awards') + '] from ' + voter;
+      document.getElementById('ssNext').value = nextUrl(kind);
+      err.textContent = 'Sending…';
+    });
+  }
+
+  /* ---------- init ---------- */
+  async function initSeason(league, rosters, nameOf) {
+    const root = document.getElementById('seasonRoot'); if (!root) return;
+    S.root = root;
+    try {
+      const sent = new URLSearchParams(location.search).get('sent');
+      if (sent === 'pickem' || sent === 'awards') { S.sent = sent; S.view = sent; history.replaceState(null, '', location.origin + location.pathname + '#season'); }
+    } catch (e) { /* ignore */ }
+    root.innerHTML = '<div class="panel-sub">Crunching the season&hellip;</div>';
+    try { await load(league, rosters, nameOf); } catch (e) { console.error(e); root.innerHTML = '<div class="panel-sub">Couldn&rsquo;t load season data right now. Try Refresh.</div>'; return; }
+    S.ready = true; shell(); renderView();
+  }
+  window.initSeason = initSeason;
+  window.__SS = { S, winProb, computeStats };
+})();
+</script>
 
 <script>
 /* ============================================================
@@ -1303,6 +1800,7 @@
     box.innerHTML = '<img class="po-card-img" alt="Playoff scenario card" src="' + url + '"><div class="po-toolbar"><a class="week-btn" download="one-bite-playoff-scenario.png" href="' + url + '">Download picture</a></div><div class="panel-sub">Press and hold the picture to save it on a phone, or use the download button.</div>';
   }
 
+  window.__poConfetti = confetti;
   window.initPlayoffs = initPlayoffs;
 })();
 </script>
@@ -1435,7 +1933,7 @@ const TRIVIA = [
 /* ============================================================
    Tabs
    ============================================================ */
-const TAB_NAMES = ["news", "rankings", "matchups", "playoffs", "waivers", "trades", "mailbag", "archive"];
+const TAB_NAMES = ["news", "rankings", "matchups", "playoffs", "season", "waivers", "trades", "mailbag", "archive"];
 function activateTab(name, pushHash) {
   if (!TAB_NAMES.includes(name)) name = "news";
   document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
@@ -1552,6 +2050,7 @@ async function init() {
     window.__rosters = rosters;
     window.__league = league;
     window.__poName = rid => usersById[rosterOwner[rid]] || ("Roster " + rid);
+    try { initSeason(league, rosters, window.__poName).catch(e => { console.error(e); }); } catch (e) { console.error(e); }
     try { initPlayoffs(league, rosters, window.__poName).catch(e => { console.error(e); const r = document.getElementById("playoffRoot"); if (r) r.textContent = "Couldn't build the playoff scenarios right now."; }); } catch (e) { console.error(e); }
 
     await loadPlayers();
@@ -2147,7 +2646,7 @@ document.getElementById("refreshBtn").addEventListener("click", () => {
   renderWaiverWire();
   renderTrades();
   renderNewsTab();
-  if (window.__league && window.__rosters) fetch("https://api.sleeper.app/v1/league/" + LEAGUE_ID + "/rosters").then(r => r.json()).then(rs => initPlayoffs(window.__league, rs, window.__poName, { keep: true })).catch(e => console.error(e));
+  if (window.__league && window.__rosters) fetch("https://api.sleeper.app/v1/league/" + LEAGUE_ID + "/rosters").then(r => r.json()).then(rs => { initPlayoffs(window.__league, rs, window.__poName, { keep: true }); if (window.initSeason) initSeason(window.__league, rs, window.__poName); }).catch(e => console.error(e));
 });
 
 init();

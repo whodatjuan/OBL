@@ -1,0 +1,29 @@
+SEASON TAB: WHAT'S NEW AND HOW TO RUN IT
+=========================================
+Upload index.html in GitHub (replace the old one). New tab: "Season". Everything except the paste-in blocks updates itself from Sleeper.
+
+SIX VIEWS
+1. Luck Index   - All-play record (your record if you played all 11 teams every week) vs. actual record. Shows the luckiest and most robbed teams plus a bar for every team.
+2. Team Wrapped - Pick a team: season card (record, PF rank, luck, best/worst week, biggest win, toughest loss, win streak, nemesis, and a label like "Points Machine" or "Cursed"). "Download card" makes a picture for the chat.
+3. Playoff Bracket - Pulls the real bracket from Sleeper when playoffs start. Each upcoming game gets a win-chance bar (an estimate from season and last-4-game scoring) and head-to-head from this season. Champion banner and confetti when the final is done. Consolation bracket shows if Sleeper has one.
+4. Trophy Room - Champions by season and an all-time table (titles, finals, playoffs, record), built from every season Sleeper has linked to this league.
+5. Pick'em - Managers pick winners for the current round and guess the championship game's combined score. Picks are emailed to you (same FormSubmit setup as the Mailbag).
+6. Awards Ballot - Eight categories (Manager of the Year, Most Improved, Comeback, Biggest Disappointment, Best Waiver Pickup, Best Trade, Worst Decision, League MVP). Can't vote for your own team. Ballots are emailed to you.
+
+THINGS YOU EDIT (top of the Season script in index.html, search for "LEAGUE DATA YOU EDIT")
+- PICKEM_RULES   : the scoring text shown on the form.
+- PICKEM_CLOSES  : e.g. "Sat Dec 13, 8pm CT" (leave "" to hide).
+- PICKEM_BOARD   : leaderboard rows, e.g. {name:"Raymond49", points:3, note:"Round 1"}
+- AWARDS_CLOSES  : closing date shown on the ballot.
+- AWARDS_RESULTS : winners, e.g. {category:"Manager of the Year", winner:"Whodatjuan", note:"11-2"}
+- TROPHIES       : seasons from before Sleeper, e.g. {season:"2023", champion:"Name", runnerUp:"Name", note:""}
+- PICKEM_GAMES   : only needed if you want pick'em before Sleeper posts the bracket.
+
+TALLYING (easy way)
+Forward or paste the pick'em / ballot emails to Claude and ask for the PICKEM_BOARD or AWARDS_RESULTS block; paste that block into index.html. If someone submits twice, the latest email counts.
+
+LIMITS, SO NOBODY IS SURPRISED
+- Voter name comes from a dropdown (honor system). Emails are the record.
+- Pick'em shows the current round's open games only, so managers submit again each round.
+- Win chances are estimates, not promises.
+- Playoff matchup preview PDFs need the Week 15 matchups; send them over once the bracket is set.
